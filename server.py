@@ -362,7 +362,7 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         if path in ("/", "/login"):
             if self.get_session():
-                self.send_html_file("index.html")
+                self.send_html_file("dashboard.html")
             else:
                 self.send_html_file("login.html")
             return
