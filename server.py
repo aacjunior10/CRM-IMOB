@@ -3,15 +3,19 @@ import binascii
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
+import smtplib
+import ssl
 import time
 from datetime import datetime
+from email.message import EmailMessage
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from database import connect_db, integrity_errors
 
@@ -28,6 +32,11 @@ PASSWORD_ITERATIONS = 600_000
 MAX_PROFILE_PHOTO_BYTES = 512 * 1024
 MAX_LEAD_DOCUMENT_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENTS_PER_LEAD = 10
+PASSWORD_RESET_SECONDS = 30 * 60
+PASSWORD_RESET_MESSAGE = (
+    "Se houver uma conta ativa associada a este e-mail, enviaremos instruções para redefinir a senha."
+)
+logger = logging.getLogger(__name__)
 
 
 def initialize_db():
@@ -60,6 +69,18 @@ def initialize_db():
                     username TEXT NOT NULL,
                     attempted_at BIGINT NOT NULL
                 )""",
+                """CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    expires_at BIGINT NOT NULL,
+                    created_at BIGINT NOT NULL
+                )""",
+                """CREATE TABLE IF NOT EXISTS password_reset_attempts (
+                    id BIGSERIAL PRIMARY KEY,
+                    address TEXT NOT NULL,
+                    email_hash TEXT NOT NULL,
+                    attempted_at BIGINT NOT NULL
+                )""",
                 """CREATE TABLE IF NOT EXISTS leads (
                     id TEXT PRIMARY KEY,
                     data TEXT NOT NULL,
@@ -82,6 +103,9 @@ def initialize_db():
                 "CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)",
                 "CREATE INDEX IF NOT EXISTS sessions_last_seen ON sessions(last_seen)",
                 "CREATE INDEX IF NOT EXISTS login_attempts_lookup ON login_attempts(address, username, attempted_at)",
+                "CREATE INDEX IF NOT EXISTS password_reset_tokens_expiry ON password_reset_tokens(expires_at)",
+                "CREATE INDEX IF NOT EXISTS password_reset_attempts_lookup ON password_reset_attempts(address, attempted_at)",
+                "CREATE INDEX IF NOT EXISTS password_reset_attempts_email ON password_reset_attempts(email_hash, attempted_at)",
                 "CREATE INDEX IF NOT EXISTS leads_updated ON leads(updated_at DESC)",
                 "CREATE INDEX IF NOT EXISTS owners_updated ON owners(updated_at DESC)",
                 "CREATE INDEX IF NOT EXISTS lead_documents_lookup ON lead_documents(lead_id, created_at DESC)",
@@ -126,6 +150,21 @@ def initialize_db():
                 attempted_at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS login_attempts_lookup ON login_attempts(address, username, attempted_at);
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                expires_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS password_reset_tokens_expiry ON password_reset_tokens(expires_at);
+            CREATE TABLE IF NOT EXISTS password_reset_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                address TEXT NOT NULL,
+                email_hash TEXT NOT NULL,
+                attempted_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS password_reset_attempts_lookup ON password_reset_attempts(address, attempted_at);
+            CREATE INDEX IF NOT EXISTS password_reset_attempts_email ON password_reset_attempts(email_hash, attempted_at);
             CREATE TABLE IF NOT EXISTS leads (
                 id TEXT PRIMARY KEY,
                 data TEXT NOT NULL,
@@ -218,6 +257,70 @@ def verify_password(password, stored):
 
 def token_digest(token):
     return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
+def password_reset_smtp_config():
+    required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM")
+    values = {name: os.environ.get(name, "").strip() for name in required}
+    if not any(values.values()):
+        return None
+    if not all(values.values()):
+        raise RuntimeError("Configure SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD e SMTP_FROM juntos.")
+    if any("\r" in value or "\n" in value for value in values.values()):
+        raise RuntimeError("As configurações SMTP contêm caracteres inválidos.")
+
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587"))
+    except ValueError as error:
+        raise RuntimeError("SMTP_PORT deve ser uma porta numérica.") from error
+    if not 1 <= port <= 65535:
+        raise RuntimeError("SMTP_PORT deve estar entre 1 e 65535.")
+
+    security = os.environ.get("SMTP_SECURITY", "starttls").strip().lower()
+    if security not in ("starttls", "ssl"):
+        raise RuntimeError("SMTP_SECURITY deve ser 'starttls' ou 'ssl'.")
+    base_url = os.environ.get("APP_BASE_URL", "https://casanorte.vercel.app").strip().rstrip("/")
+    if not re.fullmatch(r"https?://[^/\s]+", base_url):
+        raise RuntimeError("APP_BASE_URL deve ser uma URL HTTPS válida.")
+    if base_url.startswith("http://") and os.environ.get("VERCEL") == "1":
+        raise RuntimeError("APP_BASE_URL deve usar HTTPS na Vercel.")
+
+    return {
+        **values,
+        "port": port,
+        "security": security,
+        "base_url": base_url,
+    }
+
+
+def send_password_reset_email(smtp_config, recipient, token):
+    reset_url = f"{smtp_config['base_url']}/redefinir-senha#{urlencode({'token': token})}"
+    message = EmailMessage()
+    message["Subject"] = "Redefinição de senha - Casa Norte CRM"
+    message["From"] = smtp_config["SMTP_FROM"]
+    message["To"] = recipient
+    message.set_content(
+        "Recebemos uma solicitação para redefinir a senha da sua conta Casa Norte CRM.\n\n"
+        f"Para escolher uma nova senha, acesse este link (válido por 30 minutos):\n{reset_url}\n\n"
+        "Se você não solicitou a alteração, ignore esta mensagem."
+    )
+    context = ssl.create_default_context()
+    if smtp_config["security"] == "ssl":
+        with smtplib.SMTP_SSL(
+            smtp_config["SMTP_HOST"],
+            smtp_config["port"],
+            timeout=10,
+            context=context,
+        ) as smtp:
+            smtp.login(smtp_config["SMTP_USERNAME"], smtp_config["SMTP_PASSWORD"])
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(smtp_config["SMTP_HOST"], smtp_config["port"], timeout=10) as smtp:
+            smtp.ehlo()
+            smtp.starttls(context=context)
+            smtp.ehlo()
+            smtp.login(smtp_config["SMTP_USERNAME"], smtp_config["SMTP_PASSWORD"])
+            smtp.send_message(message)
 
 
 class CRMServer(ThreadingHTTPServer):
@@ -374,6 +477,12 @@ class CRMHandler(BaseHTTPRequestHandler):
             else:
                 self.send_html_file("cadastro.html")
             return
+        if path == "/recuperar-senha":
+            self.send_html_file("recuperar-senha.html")
+            return
+        if path == "/redefinir-senha":
+            self.send_html_file("redefinir-senha.html")
+            return
         if path == "/admin":
             user = self.get_session()
             if not user:
@@ -414,7 +523,11 @@ class CRMHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             self.send_json(400, {"error": "Dados inválidos."})
             return
-        if path == "/api/login":
+        if path == "/api/password-reset/request":
+            self.request_password_reset(data)
+        elif path == "/api/password-reset/confirm":
+            self.confirm_password_reset(data)
+        elif path == "/api/login":
             self.login(data)
         elif path == "/api/register":
             self.register_user(data)
@@ -828,6 +941,106 @@ class CRMHandler(BaseHTTPRequestHandler):
         cookie = f"{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" + ("; Secure" if HTTPS_ONLY else "")
         self.send_json(200, {"ok": True}, {"Set-Cookie": cookie})
 
+    def request_password_reset(self, data):
+        email = str(data.get("email", "")).strip().lower()[:254]
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            self.send_json(400, {"error": "Informe um e-mail válido."})
+            return
+
+        try:
+            smtp_config = password_reset_smtp_config()
+        except RuntimeError as error:
+            logger.error("Password reset email configuration error: %s", error)
+            self.send_json(503, {"error": "A recuperação por e-mail está temporariamente indisponível. Solicite ajuda ao administrador."})
+            return
+        if smtp_config is None:
+            logger.error("Password reset email is unavailable because SMTP is not configured.")
+            self.send_json(503, {"error": "A recuperação por e-mail está temporariamente indisponível. Solicite ajuda ao administrador."})
+            return
+
+        now = int(time.time())
+        address = self.client_address[0][:80]
+        email_hash = hashlib.sha256(email.encode("utf-8")).hexdigest()
+        reset_token = None
+        with connect_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM password_reset_attempts WHERE attempted_at < ?", (now - 86_400,))
+            db.execute("DELETE FROM password_reset_tokens WHERE expires_at <= ?", (now,))
+            address_attempts = db.execute(
+                "SELECT COUNT(*) FROM password_reset_attempts WHERE address = ? AND attempted_at > ?",
+                (address, now - 900),
+            ).fetchone()[0]
+            email_attempts = db.execute(
+                "SELECT COUNT(*) FROM password_reset_attempts WHERE email_hash = ? AND attempted_at > ?",
+                (email_hash, now - 900),
+            ).fetchone()[0]
+            if address_attempts >= 20 or email_attempts >= 3:
+                self.send_json(200, {"ok": True, "message": PASSWORD_RESET_MESSAGE})
+                return
+
+            db.execute(
+                "INSERT INTO password_reset_attempts(address, email_hash, attempted_at) VALUES (?, ?, ?)",
+                (address, email_hash, now),
+            )
+            account = db.execute(
+                "SELECT id, email FROM users WHERE lower(email) = ? AND active = 1 AND approved = 1 LIMIT 1",
+                (email,),
+            ).fetchone()
+            if account:
+                db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (account["id"],))
+                reset_token = secrets.token_urlsafe(32)
+                db.execute(
+                    "INSERT INTO password_reset_tokens(token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+                    (token_digest(reset_token), account["id"], now + PASSWORD_RESET_SECONDS, now),
+                )
+
+        if reset_token and account:
+            try:
+                send_password_reset_email(smtp_config, account["email"], reset_token)
+            except (OSError, smtplib.SMTPException):
+                logger.exception("Password reset email delivery failed.")
+                with connect_db() as db:
+                    db.execute("DELETE FROM password_reset_tokens WHERE token_hash = ?", (token_digest(reset_token),))
+
+        self.send_json(200, {"ok": True, "message": PASSWORD_RESET_MESSAGE})
+
+    def confirm_password_reset(self, data):
+        token = str(data.get("token", ""))
+        password = str(data.get("password", ""))
+        if not re.fullmatch(r"[A-Za-z0-9_-]{40,64}", token):
+            self.send_json(400, {"error": "Link de redefinição inválido ou expirado."})
+            return
+        if not 12 <= len(password) <= 256:
+            self.send_json(400, {"error": "A senha deve ter entre 12 e 256 caracteres."})
+            return
+
+        now = int(time.time())
+        token_hash = token_digest(token)
+        with connect_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            reset = db.execute(
+                """SELECT password_reset_tokens.user_id
+                   FROM password_reset_tokens
+                   JOIN users ON users.id = password_reset_tokens.user_id
+                   WHERE password_reset_tokens.token_hash = ?
+                     AND password_reset_tokens.expires_at > ?
+                     AND users.active = 1
+                     AND users.approved = 1""",
+                (token_hash, now),
+            ).fetchone()
+            if not reset:
+                self.send_json(400, {"error": "Link de redefinição inválido ou expirado."})
+                return
+
+            db.execute(
+                "UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?",
+                (hash_password(password), reset["user_id"]),
+            )
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (reset["user_id"],))
+            db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (reset["user_id"],))
+
+        self.send_json(200, {"ok": True, "message": "Senha redefinida. Entre usando sua nova senha."})
+
     def heartbeat(self):
         user = self.require_user()
         if not user:
@@ -863,10 +1076,14 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         name = str(data.get("name", "")).strip()[:100]
         username = str(data.get("username", "")).strip().lower()
+        email = str(data.get("email", "")).strip().lower()[:254]
         password = str(data.get("password", ""))
         role = data.get("role", "member")
         if not name or not 3 <= len(username) <= 80 or any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789._-" for ch in username):
             self.send_json(400, {"error": "Informe nome e usuário válido (letras, números, ponto, hífen ou sublinhado)."})
+            return
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            self.send_json(400, {"error": "Informe um e-mail válido para recuperação de senha."})
             return
         if not 12 <= len(password) <= 256:
             self.send_json(400, {"error": "A senha deve ter entre 12 e 256 caracteres."})
@@ -876,12 +1093,23 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         try:
             with connect_db() as db:
-                cursor = db.execute("INSERT INTO users(name, username, password_hash, role) VALUES (?, ?, ?, ?)", (name, username, hash_password(password), role))
+                db.execute("BEGIN IMMEDIATE")
+                existing_email = db.execute(
+                    "SELECT 1 FROM users WHERE lower(email) = ? LIMIT 1",
+                    (email,),
+                ).fetchone()
+                if existing_email:
+                    self.send_json(409, {"error": "Este e-mail já está cadastrado."})
+                    return
+                cursor = db.execute(
+                    "INSERT INTO users(name, username, email, password_hash, role) VALUES (?, ?, ?, ?, ?)",
+                    (name, username, email, hash_password(password), role),
+                )
                 user_id = cursor.lastrowid
         except integrity_errors():
             self.send_json(409, {"error": "Este usuário já existe."})
             return
-        self.send_json(201, {"user": {"id": user_id, "name": name, "username": username, "role": role, "active": 1}})
+        self.send_json(201, {"user": {"id": user_id, "name": name, "username": username, "email": email, "role": role, "active": 1}})
 
     def register_user(self, data):
         name = str(data.get("name", "")).strip()[:100]
@@ -951,6 +1179,7 @@ class CRMHandler(BaseHTTPRequestHandler):
                 db.execute("UPDATE users SET active = ?, auth_version = auth_version + 1 WHERE id = ?", (active, target_id))
                 if not active:
                     db.execute("DELETE FROM sessions WHERE user_id = ?", (target_id,))
+                    db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (target_id,))
             elif "password" in data:
                 password = str(data["password"])
                 if not 12 <= len(password) <= 256:
@@ -958,6 +1187,7 @@ class CRMHandler(BaseHTTPRequestHandler):
                     return
                 db.execute("UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?", (hash_password(password), target_id))
                 db.execute("DELETE FROM sessions WHERE user_id = ?", (target_id,))
+                db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (target_id,))
             else:
                 self.send_json(400, {"error": "Nenhuma alteração informada."})
                 return

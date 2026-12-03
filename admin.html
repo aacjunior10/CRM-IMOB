@@ -183,11 +183,13 @@
         <form id="create-form">
           <label>Nome completo<input name="name" required maxlength="100" autocomplete="name"></label>
           <label>Usuário de acesso<input name="username" required minlength="3" maxlength="80" autocomplete="off"></label>
+          <label>E-mail para recuperação<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
           <label>Senha inicial<input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
           <label>Perfil<select name="role"><option value="member">Equipe</option><option value="admin">Administrador</option></select></label>
           <div class="requirements" aria-live="polite">
             <div class="req-item" data-check="name">Nome completo informado</div>
             <div class="req-item" data-check="username">Usuário com 3 a 80 caracteres válidos</div>
+            <div class="req-item" data-check="email">E-mail válido para recuperação de senha</div>
             <div class="req-item" data-check="password">Senha com pelo menos 12 caracteres</div>
             <div class="req-item" data-check="role">Perfil selecionado</div>
           </div>
@@ -317,6 +319,7 @@
         const value = createForm.elements.username.value.trim();
         return /^[a-z0-9._-]{3,80}$/i.test(value);
       },
+      email: () => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(createForm.elements.email.value.trim()),
       password: () => createForm.elements.password.value.length >= 12,
       role: () => ['member', 'admin'].includes(createForm.elements.role.value)
     };
@@ -332,7 +335,7 @@
       createButton.disabled = !allValid;
     }
 
-    ['name', 'username', 'password', 'role'].forEach((fieldName) => {
+    ['name', 'username', 'email', 'password', 'role'].forEach((fieldName) => {
       createForm.elements[fieldName].addEventListener('input', updateCreateFormState);
       createForm.elements[fieldName].addEventListener('change', updateCreateFormState);
     });

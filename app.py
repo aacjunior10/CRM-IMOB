@@ -92,7 +92,14 @@ async def _dispatch(request: Request):
         None,
     )
     if forwarded_path is not None:
-        if forwarded_path not in {"/", "/admin", "/login", "/cadastro"} and (
+        if forwarded_path not in {
+            "/",
+            "/admin",
+            "/login",
+            "/cadastro",
+            "/recuperar-senha",
+            "/redefinir-senha",
+        } and (
             forwarded_path != "/api" and not forwarded_path.startswith("/api/")
         ):
             return Response(status_code=404, content="Not found")

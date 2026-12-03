@@ -23,6 +23,14 @@
       "destination": "/api/index?__vercel_path=/cadastro"
     },
     {
+      "source": "/recuperar-senha",
+      "destination": "/api/index?__vercel_path=/recuperar-senha"
+    },
+    {
+      "source": "/redefinir-senha",
+      "destination": "/api/index?__vercel_path=/redefinir-senha"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?__vercel_path=/api/:path*"
     }

@@ -1,5 +1,6 @@
 import argparse
 import getpass
+import re
 import sys
 
 import server
@@ -27,13 +28,23 @@ def prompt_password():
 def create_user(args):
     name = args.name.strip()[:100]
     username = normalize_username(args.username)
+    email = args.email.strip().lower()[:254]
     if not name:
         raise ValueError("O nome é obrigatório.")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise ValueError("Informe um e-mail válido para recuperação de senha.")
     password = prompt_password()
     with server.connect_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        existing_email = db.execute(
+            "SELECT 1 FROM users WHERE lower(email) = ? LIMIT 1",
+            (email,),
+        ).fetchone()
+        if existing_email:
+            raise ValueError("Este e-mail já está cadastrado.")
         db.execute(
-            "INSERT INTO users(name, username, password_hash, role) VALUES (?, ?, ?, ?)",
-            (name, username, server.hash_password(password), args.role),
+            "INSERT INTO users(name, username, email, password_hash, role) VALUES (?, ?, ?, ?, ?)",
+            (name, username, email, server.hash_password(password), args.role),
         )
     print(f"Acesso {args.role} criado para {name} ({username}).")
 
@@ -71,6 +82,7 @@ def set_user_active(args):
         )
         if not active:
             db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+            db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (user["id"],))
     print(f"Acesso de {username}: {'ativo' if active else 'desativado'}.")
 
 
@@ -86,6 +98,7 @@ def reset_password(args):
             (server.hash_password(password), user["id"]),
         )
         db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+        db.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (user["id"],))
     print(f"Senha redefinida para {username}; sessões anteriores encerradas.")
 
 
@@ -121,6 +134,7 @@ def main():
     create = commands.add_parser("create", help="criar uma conta")
     create.add_argument("--name", required=True, help="nome da pessoa")
     create.add_argument("--username", required=True, help="usuário de acesso")
+    create.add_argument("--email", required=True, help="e-mail de recuperação da conta")
     create.add_argument("--role", choices=("admin", "member"), default="member")
     create.set_defaults(action=create_user)
 

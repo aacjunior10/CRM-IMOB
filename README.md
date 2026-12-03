@@ -13,7 +13,7 @@ CRM imobiliário com login individual, sessões simultâneas e administração d
 No terminal do VS Code, na pasta do projeto, crie a primeira conta administradora:
 
 ```powershell
-python manage_users.py create --name "Marina Costa" --username marina --role admin
+python manage_users.py create --name "Marina Costa" --username marina --email marina@exemplo.com --role admin
 ```
 
 Digite e confirme uma senha com pelo menos 12 caracteres quando solicitado. A senha não aparece no terminal nem fica no código.
@@ -32,7 +32,7 @@ Na tela de login, o link **Criar cadastro de acesso** permite que corretores env
 
 No cadastro do corretor, o e-mail é obrigatório, a foto de perfil é opcional e a senha deve ser repetida para confirmar que foi digitada corretamente. São aceitas imagens PNG, JPEG ou WebP de até 512 KB; o e-mail aparece na lista de acessos administrativos.
 
-Na tela de login, use **Mostrar** para conferir a senha digitada. Se alguém esquecer a senha, deve solicitar a redefinição ao administrador, que pode usar **Redefinir senha** em **Acessos da equipe**. A nova senha deve ter pelo menos 12 caracteres e a alteração encerra as sessões anteriores da conta. Se o administrador precisar redefinir a própria senha, outro administrador pode fazê-lo; alternativamente, use `python manage_users.py reset-password --username SEU_USUARIO` no terminal do servidor.
+Na tela de login, use **Mostrar** para conferir a senha digitada. O link **Esqueci minha senha** envia uma mensagem ao e-mail cadastrado, com um link de uso único válido por 30 minutos. A nova senha deve ter pelo menos 12 caracteres; redefini-la encerra todas as sessões da conta. Contas criadas por um administrador ou pela linha de comando precisam ter e-mail cadastrado. Se o envio de e-mail não estiver configurado ou a conta não possuir e-mail, solicite a redefinição a um administrador. O administrador também pode usar **Redefinir senha** em **Acessos da equipe**; para redefinir a própria senha, use `python manage_users.py reset-password --username SEU_USUARIO` no terminal do servidor.
 
 Na lista de **Acessos da equipe**, um administrador pode excluir permanentemente outra conta pelo botão **Excluir**. A tela pede confirmação antes da exclusão. A conta do administrador conectado não pode ser excluída por essa tela, e o último administrador ativo deve ser mantido.
 
@@ -40,7 +40,7 @@ Na lista de **Acessos da equipe**, um administrador pode excluir permanentemente
 
 ```powershell
 python manage_users.py list
-python manage_users.py create --name "Nome da pessoa" --username pessoa
+python manage_users.py create --name "Nome da pessoa" --username pessoa --email pessoa@exemplo.com
 python manage_users.py disable --username pessoa
 python manage_users.py enable --username pessoa
 python manage_users.py reset-password --username pessoa
@@ -57,7 +57,9 @@ Para acesso por outros computadores da rede local, use `CRM_HOST=0.0.0.0`. Para 
 
 ## Publicação na Vercel
 
-O projeto também expõe as páginas e rotas da API pelo aplicativo ASGI em `app.py`. O arquivo `api/index.py` publica a função Python e `vercel.json` encaminha as rotas `/api/*` e as páginas dinâmicas (`/`, `/admin`, `/login` e `/cadastro`) para ela, preservando o caminho original. Isso permite que o servidor mostre o login quando não há sessão e encerre a navegação no painel após o logout. Na Vercel, vincule um banco PostgreSQL gerenciado (por exemplo, Neon) e configure a variável `DATABASE_URL` com a URL de conexão **pooled** do banco. Não salve essa URL nos arquivos do projeto. Faça um novo deploy depois de configurar a variável. Sem uma URL PostgreSQL, o aplicativo na Vercel falha explicitamente em vez de gravar dados em um disco temporário.
+O projeto também expõe as páginas e rotas da API pelo aplicativo ASGI em `app.py`. O arquivo `api/index.py` publica a função Python e `vercel.json` encaminha as rotas `/api/*` e as páginas dinâmicas (`/`, `/admin`, `/login`, `/cadastro`, `/recuperar-senha` e `/redefinir-senha`) para ela, preservando o caminho original. Isso permite que o servidor mostre o login quando não há sessão e encerre a navegação no painel após o logout. Na Vercel, vincule um banco PostgreSQL gerenciado (por exemplo, Neon) e configure a variável `DATABASE_URL` com a URL de conexão **pooled** do banco. Não salve essa URL nos arquivos do projeto. Faça um novo deploy depois de configurar a variável. Sem uma URL PostgreSQL, o aplicativo na Vercel falha explicitamente em vez de gravar dados em um disco temporário.
+
+Para habilitar **Esqueci minha senha**, configure no painel da Vercel, nos ambientes de produção e preview, as variáveis SMTP do provedor de e-mail: `SMTP_HOST`, `SMTP_PORT` (normalmente `587` para STARTTLS ou `465` para SSL), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY` (`starttls` ou `ssl`) e `APP_BASE_URL` (por exemplo, `https://casanorte.vercel.app`). Use um remetente autorizado pelo provedor e mantenha credenciais somente como variáveis de ambiente secretas; nunca as envie pelo chat nem as versione. Depois de salvar, faça um novo deploy. Sem essas configurações, o formulário informa que a recuperação está temporariamente indisponível; o sistema não confirma se o e-mail informado pertence a uma conta.
 
 Crie/vincule o banco PostgreSQL antes do primeiro deploy. Cadastre `DATABASE_URL` no painel da Vercel para produção (e preview, se usado) e mantenha essa variável também no terminal apenas durante a migração. Não envie a URL de conexão pelo chat nem a inclua no repositório.
 
@@ -70,7 +72,7 @@ python migrate_sqlite_to_postgres.py
 O script copia contas, sessões, tentativas de login, leads, proprietários e documentos para um PostgreSQL vazio e mantém o arquivo SQLite original. Se encontrar dados existentes nas tabelas do CRM, ele interrompe a operação em vez de mesclar contas ou sobrescrever dados. Faça a migração uma vez e confira os totais. Se o banco migrado não tiver administrador, crie a conta usando a mesma `DATABASE_URL`:
 
 ```powershell
-python manage_users.py create --name "Nome do administrador" --username admin --role admin
+python manage_users.py create --name "Nome do administrador" --username admin --email admin@exemplo.com --role admin
 ```
 
 Para operar localmente com PostgreSQL, defina `DATABASE_URL`; sem ela, o servidor e os comandos administrativos continuam usando SQLite. No projeto Vercel, configure `DATABASE_URL` nos ambientes de produção e preview, conforme necessário, e nunca inclua credenciais em commits.
