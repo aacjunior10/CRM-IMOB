@@ -67,7 +67,7 @@ Para copiar os dados atuais do SQLite, configure `DATABASE_URL` temporariamente 
 python migrate_sqlite_to_postgres.py
 ```
 
-O script copia contas, sessões, tentativas de login, leads e documentos para um PostgreSQL vazio e mantém o arquivo SQLite original. Se encontrar dados existentes nas tabelas do CRM, ele interrompe a operação em vez de mesclar contas ou sobrescrever dados. Faça a migração uma vez e confira os totais. Se o banco migrado não tiver administrador, crie a conta usando a mesma `DATABASE_URL`:
+O script copia contas, sessões, tentativas de login, leads, proprietários e documentos para um PostgreSQL vazio e mantém o arquivo SQLite original. Se encontrar dados existentes nas tabelas do CRM, ele interrompe a operação em vez de mesclar contas ou sobrescrever dados. Faça a migração uma vez e confira os totais. Se o banco migrado não tiver administrador, crie a conta usando a mesma `DATABASE_URL`:
 
 ```powershell
 python manage_users.py create --name "Nome do administrador" --username admin --role admin

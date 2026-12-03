@@ -16,6 +16,7 @@ TABLES = {
     "sessions": ("token_hash", "user_id", "auth_version", "expires_at", "last_seen"),
     "login_attempts": ("id", "address", "username", "attempted_at"),
     "leads": ("id", "data", "updated_at"),
+    "owners": ("id", "data", "updated_at"),
     "lead_documents": (
         "id", "lead_id", "name", "mime_type", "content", "size", "created_at",
     ),
