@@ -95,6 +95,7 @@
     .secondary-button { background: transparent; }
     .secondary-button:hover:not(:disabled), .date-filter:hover:not(:disabled) { border-color:#bfd0c6; background:#f8faf7; }
     .date-filter:disabled, .secondary-button:disabled, .primary-button:disabled { opacity:.6; cursor:not-allowed; box-shadow:none; }
+    .print-report-button { display:inline-flex; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
     .kpi { min-height: 126px; padding: 17px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; color: #73847b; font-size: 10px; font-weight: 500; }
@@ -170,8 +171,8 @@
     .completed-sale-agent, .completed-sale-date { color: #718379; font-size: 9px; }
     .completed-sale-value { color: #315a48; text-align: right; font: 700 11px Manrope, sans-serif; white-space: nowrap; }
     .completed-sales-empty { padding: 16px 0; color: #8b9990; font-size: 10px; }
-    .pipeline-view, .leads-view { display: none; }
-    .pipeline-view.visible, .leads-view.visible { display: block; }
+    .pipeline-view, .leads-view, .owners-view { display: none; }
+    .pipeline-view.visible, .leads-view.visible, .owners-view.visible { display: block; }
     .calendar-view { display: none; }
     .calendar-view.visible { display: block; }
     .dashboard-view.hidden { display: none; }
@@ -349,6 +350,17 @@
     .field textarea { width: 100%; min-height: 150px; resize: vertical; padding: 10px; border: 1px solid #e2e9e2; border-radius: 6px; outline: 0; background: white; color: #294b3e; font: 11px/1.5 "DM Sans", sans-serif; }
     .field textarea:focus { border-color: #6a9a7a; box-shadow: 0 0 0 3px rgba(91,146,108,.12); }
     .field-hint { color: #8b9990; font-size: 9px; }
+    .owner-requirements {
+      display: grid; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid #ebf0eb; border-radius: 8px; background: #fafcf9; color: #64796f;
+    }
+    .owner-requirement {
+      display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 600; transition: color .15s ease;
+    }
+    .owner-requirement::before {
+      content: "○"; display: inline-block; width: 14px; color: #93a59a; font-weight: 800;
+    }
+    .owner-requirement.valid { color: #1d5b47; }
+    .owner-requirement.valid::before { content: "✓"; color: #1d5b47; }
     .lead-document-picker { margin-top: 2px; }
     .lead-documents-list { display: grid; gap: 7px; }
     .lead-documents-empty { margin: 0; padding: 9px 0; color: #8b9990; font-size: 9px; }
@@ -375,6 +387,37 @@
     }
     @media (max-width:420px) { .kpi-grid { gap: 9px; } .kpi-top { font-size: 9px; } .kpi-foot { font-size: 8px; } .date-filter { padding: 0 9px; font-size: 10px; } .primary-button { padding: 0 10px; font-size: 10px; } .form-grid { grid-template-columns: 1fr; } .field.full { grid-column: auto; } }
     @media (max-width:760px) { .registry-toolbar { align-items: stretch; flex-direction: column; } .registry-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } .registry-search { grid-column: 1/-1; } .mobile-nav { grid-template-columns: repeat(4,minmax(0,1fr)); } .mobile-nav .nav-item { flex-direction: column; gap: 2px; padding: 4px 1px; font-size: 9px; } }
+    @media print {
+      body { background: #fff; }
+      .sidebar, .topbar, .mobile-nav, .modal-backdrop, .icon-button, .date-filter, .primary-button, .secondary-button, .row-action, .nav-item, .search-wrap, .calendar-controls, .registry-filters, .table-actions, .period-toggle, .heading-actions .primary-button, .heading-actions .secondary-button { display: none !important; }
+      .main { margin-left: 0 !important; }
+      .content { width: 100% !important; max-width: none !important; padding: 0 !important; }
+      .panel, .kpi, .lead-card, .calendar-panel, .agenda-day, .lead-registry-table { box-shadow: none !important; border-color: #d5ddd7 !important; }
+      .page-heading { margin-bottom: 12px; page-break-inside: avoid; }
+      .chart-grid, .lower-grid, .agenda-layout { grid-template-columns: 1fr !important; }
+      .board-scroll, .lead-table-scroll { overflow: visible !important; }
+      .kanban-board { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
+      .kanban-column { width: auto !important; min-height: auto !important; }
+      .registry-toolbar, .pipeline-toolbar { flex-direction: column !important; align-items: flex-start !important; }
+      .print-report-shell { display: block !important; margin-bottom: 16px; padding: 12px 0 14px; border-bottom: 1px solid #d9e2db; }
+      .print-report-header { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #e5ece7; }
+      .print-report-brand { display: flex !important; align-items: center; gap: 12px; }
+      .print-report-brand-mark { display: grid !important; width: 38px; height: 38px; place-items: center; border-radius: 12px; background: #dff1b7; color: #163a31; font: 800 18px Manrope, sans-serif; }
+      .print-report-brand-name { font: 800 18px Manrope, sans-serif; }
+      .print-report-brand-meta { color: #5a6d66; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
+      .print-report-title { text-align: right; }
+      .print-report-title-label { color: #5a6d66; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+      .print-report-title-text { margin-top: 4px; font: 700 22px Manrope, sans-serif; }
+      .print-report-summary { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+      .print-summary-card { padding: 10px 12px; border: 1px solid #e6ece7; border-radius: 10px; background: #f7faf7; }
+      .print-summary-label { color: #667b72; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
+      .print-summary-value { margin-top: 5px; font: 700 18px Manrope, sans-serif; }
+      .print-summary-foot { margin-top: 2px; color: #6d7e78; font-size: 9px; }
+      .dashboard-view, .pipeline-view, .leads-view, .owners-view, .calendar-view { display: none !important; }
+      .report-visible { display: block !important; }
+      * { color: #000 !important; background: #fff !important; }
+      a, button, select, input { text-decoration: none !important; }
+    }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
 </head>
@@ -384,15 +427,30 @@
       <div class="brand"><div class="brand-mark"><i data-lucide="house"></i></div><div><div class="brand-name">casa norte</div><div class="brand-caption">CRM IMOBILIÁRIO</div></div></div>
       <div class="workspace-switch"><div class="workspace-avatar">CN</div><div><div class="workspace-name">Casa Norte Imóveis</div><div class="workspace-meta">Equipe comercial</div></div><i class="workspace-chevron" data-lucide="chevrons-up-down" style="width:14px;height:14px"></i></div>
       <div class="nav-label">Espaço de trabalho</div>
-      <nav class="side-nav"><button class="nav-item active" data-view="dashboard"><i data-lucide="chart-no-axes-combined"></i>Visão geral</button><button class="nav-item" data-view="leads"><i data-lucide="contact-round"></i>Lead</button><button class="nav-item" data-view="pipeline"><i data-lucide="kanban"></i>Pipeline de vendas<span id="nav-lead-count" class="nav-count">0</span></button><button class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i>Agenda</button><a class="nav-item" id="admin-nav" href="/admin" hidden><i data-lucide="users-round"></i>Acessos da equipe</a></nav>
+      <nav class="side-nav"><button class="nav-item active" data-view="dashboard"><i data-lucide="chart-no-axes-combined"></i>Visão geral</button><button class="nav-item" data-view="leads"><i data-lucide="contact-round"></i>Lead</button><button class="nav-item" data-view="owners"><i data-lucide="building-2"></i>Proprietários<span id="nav-owner-count" class="nav-count">0</span></button><button class="nav-item" data-view="pipeline"><i data-lucide="kanban"></i>Pipeline de vendas<span id="nav-lead-count" class="nav-count">0</span></button><button class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i>Agenda</button><a class="nav-item" id="admin-nav" href="/admin" hidden><i data-lucide="users-round"></i>Acessos da equipe</a></nav>
       <div class="sidebar-bottom"><button class="help-link"><i data-lucide="circle-help" style="width:15px;height:15px"></i>Central de ajuda</button><div class="profile"><div class="profile-avatar" id="profile-avatar"></div><div><div class="profile-name" id="sidebar-username"></div><div class="profile-role" id="sidebar-role"></div></div><i data-lucide="ellipsis" style="width:16px;height:16px;margin-left:auto;color:#b8ccc1"></i></div></div>
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><span>Casa Norte</span><i data-lucide="chevron-right" style="width:12px;height:12px"></i><strong id="breadcrumb-current">Visão geral</strong></div><div class="top-actions"><span id="current-user-name" class="profile-name"></span><button class="icon-button danger-icon" id="delete-account-button" aria-label="Excluir minha conta" title="Excluir minha conta"><i data-lucide="user-round-x"></i></button><button class="icon-button" id="logout-button" aria-label="Sair" title="Sair"><i data-lucide="log-out"></i></button></div></header>
       <div class="content">
+        <div class="print-report-shell" id="print-report-shell" aria-hidden="true">
+          <header class="print-report-header">
+            <div class="print-report-brand">
+              <div class="print-report-brand-mark">CN</div>
+              <div>
+                <div class="print-report-brand-name">Casa Norte</div>
+                <div class="print-report-brand-meta">CRM Imobiliário</div>
+              </div>
+            </div>
+            <div class="print-report-title">
+              <div class="print-report-title-label">Relatório executivo</div>
+              <div class="print-report-title-text" id="print-report-title-text">Visão geral</div>
+            </div>
+          </header>
+          <div class="print-report-summary" id="print-report-summary"></div>
+        </div>
         <section id="dashboard-view" class="dashboard-view">
-          <div class="page-heading"><div><div class="eyebrow">Panorama comercial</div><h1>Visão geral</h1><p class="heading-note">Indicadores e movimentações no período selecionado.</p></div><div class="heading-actions"><div class="date-filter"><label class="date-filter-label" for="dashboard-period"><i data-lucide="calendar-days"></i><select id="dashboard-period" aria-label="Período da visão geral"><option value="7d">Últimos 7 dias</option><option value="30d" selected>Últimos 30 dias</option><option value="6m">Últimos 6 meses</option></select></label><button type="button" id="dashboard-period-toggle" class="period-toggle" aria-label="Abrir opções de período" title="Abrir opções de período"><i data-lucide="chevron-down"></i></button></div><button class="primary-button" id="new-lead-dashboard"><i data-lucide="plus"></i>Novo lead</button></div></div>
-          <div class="kpi-grid">
+          <div class="page-heading"><div><div class="eyebrow">Panorama comercial</div><h1>Visão geral</h1><p class="heading-note">Indicadores e movimentações no período selecionado.</p></div>          <div class="heading-actions"><div class="date-filter"><label class="date-filter-label" for="dashboard-period"><i data-lucide="calendar-days"></i><select id="dashboard-period" aria-label="Período da visão geral"><option value="7d">Últimos 7 dias</option><option value="30d" selected>Últimos 30 dias</option><option value="6m">Últimos 6 meses</option></select></label><button type="button" id="dashboard-period-toggle" class="period-toggle" aria-label="Abrir opções de período" title="Abrir opções de período"><i data-lucide="chevron-down"></i></button></div><button class="secondary-button print-report-button" type="button" data-print-target="dashboard-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-dashboard"><i data-lucide="plus"></i>Novo lead</button></div></div>          <div class="kpi-grid">
             <article class="kpi"><div class="kpi-top"><span>Leads ativos</span><span class="kpi-icon"><i data-lucide="users-round"></i></span></div><div class="kpi-value" id="kpi-active">0</div><div class="kpi-foot"><span>No período selecionado</span></div></article>
             <article class="kpi"><div class="kpi-top"><span>Visitas agendadas</span><span class="kpi-icon"><i data-lucide="calendar-check-2"></i></span></div><div class="kpi-value" id="kpi-visits">0</div><div class="kpi-foot"><span>No período selecionado</span></div></article>
             <article class="kpi"><div class="kpi-top"><span>Propostas em aberto</span><span class="kpi-icon"><i data-lucide="file-text"></i></span></div><div class="kpi-value" id="kpi-proposals">0</div><div class="kpi-foot"><span>No período selecionado</span></div></article>
@@ -406,28 +464,34 @@
           <section class="panel"><div class="panel-head"><div><h2 class="panel-title">Vendas concretizadas</h2><div class="panel-subtitle" id="completed-sales-summary">0 vendas · R$ 0 somados</div></div><span class="kpi-icon"><i data-lucide="badge-check"></i></span></div><div class="completed-sales-list" id="completed-sales-list"></div></section>
         </section>
         <section id="pipeline-view" class="pipeline-view">
-          <div class="page-heading"><div><div class="eyebrow">Relacionamento e conversão</div><h1>Pipeline de vendas</h1><p class="heading-note">Cada conversa mais perto de um novo endereço.</p></div><div class="heading-actions"><button class="secondary-button" id="export-button"><i data-lucide="download"></i>Exportar</button><button class="primary-button" id="new-lead-pipeline"><i data-lucide="plus"></i>Novo lead</button></div></div>
+          <div class="page-heading"><div><div class="eyebrow">Relacionamento e conversão</div><h1>Pipeline de vendas</h1><p class="heading-note">Cada conversa mais perto de um novo endereço.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="pipeline-view"><i data-lucide="printer"></i>Imprimir</button><button class="secondary-button" id="export-button"><i data-lucide="download"></i>Exportar</button><button class="primary-button" id="new-lead-pipeline"><i data-lucide="plus"></i>Novo lead</button></div></div>
           <div class="pipeline-toolbar"><span class="heading-note">Arraste uma lead para outra etapa ou use o seletor do cartão.</span><div class="table-actions"><label class="search-wrap"><i data-lucide="search"></i><input id="lead-search" class="search-input" type="search" placeholder="Buscar lead ou imóvel..." aria-label="Buscar lead ou imóvel"></label><button class="icon-button" id="clear-search" title="Limpar busca" aria-label="Limpar busca"><i data-lucide="list-filter"></i></button></div></div>
           <div class="board-scroll"><div id="kanban-board" class="kanban-board" aria-label="Pipeline de vendas por etapa"></div></div>
         </section>
         <section id="leads-view" class="leads-view">
-          <div class="page-heading"><div><div class="eyebrow">Cadastro e consulta</div><h1>Leads cadastradas</h1><p class="heading-note">Contatos registrados e organizados em um só lugar.</p></div><div class="heading-actions"><button class="primary-button" id="new-lead-registry"><i data-lucide="plus"></i>Novo lead</button></div></div>
+          <div class="page-heading"><div><div class="eyebrow">Cadastro e consulta</div><h1>Leads cadastradas</h1><p class="heading-note">Contatos registrados e organizados em um só lugar.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="leads-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-registry"><i data-lucide="plus"></i>Novo lead</button></div></div>
           <div class="registry-toolbar"><div class="registry-filters"><label class="search-wrap registry-search"><i data-lucide="search"></i><input id="registry-search" class="search-input" type="search" placeholder="Buscar nome, telefone, e-mail ou imóvel..." aria-label="Buscar leads cadastradas"></label><select id="registry-stage-filter" class="registry-filter-select" aria-label="Filtrar por etapa"><option value="">Todas as etapas</option></select><select id="registry-agent-filter" class="registry-filter-select" aria-label="Filtrar por corretor"><option value="">Todos os corretores</option></select><button class="icon-button" id="registry-clear-filters" type="button" title="Limpar filtros" aria-label="Limpar filtros"><i data-lucide="list-filter"></i></button></div><span id="registry-count" class="registry-count"></span></div>
           <div class="lead-table-scroll"><table class="lead-registry-table"><thead><tr><th>Lead / contato</th><th>Imóvel</th><th>Etapa</th><th>Corretor</th><th>Valor</th><th>Próxima ação</th></tr></thead><tbody id="lead-registry-body"></tbody></table></div>
         </section>
+        <section id="owners-view" class="owners-view">
+          <div class="page-heading"><div><div class="eyebrow">Cadastro e consulta</div><h1>Proprietários</h1><p class="heading-note">Imóveis e titulares cadastrados no CRM.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="owners-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-owner-registry"><i data-lucide="plus"></i>Novo proprietário</button></div></div>
+          <div class="registry-toolbar"><div class="registry-filters"><label class="search-wrap registry-search"><i data-lucide="search"></i><input id="owner-search" class="search-input" type="search" placeholder="Buscar proprietário, imóvel ou cidade..." aria-label="Buscar proprietários"></label></div><span id="owner-count" class="registry-count"></span></div>
+          <div class="lead-table-scroll"><table class="lead-registry-table"><thead><tr><th>Proprietário</th><th>Imóvel</th><th>Telefone</th><th>E-mail</th><th>Valor</th><th>Status</th></tr></thead><tbody id="owner-registry-body"></tbody></table></div>
+        </section>
         <section id="calendar-view" class="calendar-view">
-          <div class="page-heading"><div><div class="eyebrow">Acompanhamento</div><h1>Agenda</h1><p class="heading-note">Próximas ações e lembretes por cliente.</p></div><div class="heading-actions"><button class="primary-button" id="new-lead-calendar"><i data-lucide="plus"></i>Novo lead</button></div></div>
+          <div class="page-heading"><div><div class="eyebrow">Acompanhamento</div><h1>Agenda</h1><p class="heading-note">Próximas ações e lembretes por cliente.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="calendar-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-calendar"><i data-lucide="plus"></i>Novo lead</button></div></div>
           <div class="agenda-layout"><section class="calendar-panel" aria-label="Calendário de ações"><div class="calendar-toolbar"><h2 id="calendar-month-label"></h2><div class="calendar-controls"><button type="button" class="secondary-button" id="calendar-today">Hoje</button><button type="button" class="icon-button" id="calendar-prev" aria-label="Mês anterior" title="Mês anterior"><i data-lucide="chevron-left"></i></button><button type="button" class="icon-button" id="calendar-next" aria-label="Próximo mês" title="Próximo mês"><i data-lucide="chevron-right"></i></button></div></div><div class="calendar-weekdays"><span class="calendar-weekday">Dom</span><span class="calendar-weekday">Seg</span><span class="calendar-weekday">Ter</span><span class="calendar-weekday">Qua</span><span class="calendar-weekday">Qui</span><span class="calendar-weekday">Sex</span><span class="calendar-weekday">Sáb</span></div><div id="calendar-grid" class="calendar-grid"></div></section><section class="agenda-day"><h2 id="agenda-day-title"></h2><p id="agenda-day-subtitle" class="agenda-day-subtitle"></p><div id="agenda-events" class="agenda-events"></div></section></div>
         </section>
       </div>
     </main>
-    <nav class="mobile-nav"><button class="nav-item active" data-view="dashboard"><i data-lucide="chart-no-axes-combined"></i>Visão geral</button><button class="nav-item" data-view="leads"><i data-lucide="contact-round"></i>Lead</button><button class="nav-item" data-view="pipeline"><i data-lucide="kanban"></i>Pipeline</button><button class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i>Agenda</button></nav>
+    <nav class="mobile-nav"><button class="nav-item active" data-view="dashboard"><i data-lucide="chart-no-axes-combined"></i>Visão geral</button><button class="nav-item" data-view="leads"><i data-lucide="contact-round"></i>Lead</button><button class="nav-item" data-view="owners"><i data-lucide="building-2"></i>Props.</button><button class="nav-item" data-view="pipeline"><i data-lucide="kanban"></i>Pipeline</button><button class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i>Agenda</button></nav>
   </div>
   <div id="lead-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-head"><div><h2 id="modal-title">Adicionar lead</h2><p>Registre um novo contato no pipeline.</p></div><button class="modal-close" id="modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header>
     <form id="lead-form" class="modal-form"><div class="form-grid"><div class="field"><label for="lead-name-input">Nome completo *</label><input id="lead-name-input" name="name" required minlength="3" pattern=".*\s+.*" autocomplete="name" placeholder="Ex.: Ana Oliveira" title="Informe nome e sobrenome."></div><div class="field"><label for="lead-phone-input">Telefone *</label><input id="lead-phone-input" name="phone" type="tel" autocomplete="tel" required placeholder="(11) 99999-9999" title="Informe um telefone com 8 a 15 dígitos."></div><div class="field"><label for="lead-email-input">E-mail</label><input id="lead-email-input" name="email" type="email" placeholder="ana@email.com"></div><div class="field"><label for="lead-stage-input">Etapa</label><select id="lead-stage-input" name="stage"></select></div><div class="field"><label for="lead-property-input">Imóvel de interesse</label><input id="lead-property-input" name="property" placeholder="Ex.: Apartamento no Jardins"></div><div class="field"><label for="lead-value-input">Valor estimado (R$)</label><input id="lead-value-input" name="value" type="number" min="0" step="1000" placeholder="850000"></div><div class="field"><label for="lead-agent-input">Corretor responsável</label><select id="lead-agent-input" name="agent"></select></div><div class="field"><label for="lead-priority-input">Prioridade</label><select id="lead-priority-input" name="priority"><option value="Alta">Alta</option><option value="Média" selected>Média</option><option value="Normal">Normal</option></select></div><div class="field full"><label for="lead-action-input">Próxima ação</label><input id="lead-action-input" name="nextAction" placeholder="Ex.: Retornar ligação amanhã"></div><div class="field full"><label for="lead-action-at-input">Data e hora da próxima ação</label><input id="lead-action-at-input" name="nextActionAt" type="datetime-local"></div></div><div class="modal-actions"><button type="button" class="secondary-button" id="modal-cancel">Cancelar</button><button type="submit" class="primary-button"><i data-lucide="user-round-plus"></i>Salvar lead</button></div></form>
   </section></div>
   <div id="notes-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="notes-title"><header class="modal-head"><div><h2 id="notes-title">Anotações e lembrete</h2><p id="notes-lead-name"></p></div><button class="modal-close" id="notes-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="notes-form" class="modal-form"><div class="field"><label for="lead-next-action">Próxima ação</label><input id="lead-next-action" type="text" maxlength="200" placeholder="Ex.: Retornar ligação"></div><div class="field"><label for="lead-next-action-at">Data e hora do lembrete</label><input id="lead-next-action-at" type="datetime-local"></div><div class="field"><label for="lead-notes">Informações do cliente</label><textarea id="lead-notes" maxlength="5000" placeholder="Preferências, histórico de conversas, necessidades e próximos detalhes importantes..."></textarea><span class="field-hint"><span id="notes-length">0</span>/5000 caracteres</span></div><div class="modal-actions"><button type="button" class="secondary-button" id="notes-cancel">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div></form></section></div>
   <div id="account-delete-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="account-delete-title"><header class="modal-head"><div><h2 id="account-delete-title">Desativar minha conta</h2><p>Você perderá o acesso. O cadastro e os dados existentes serão preservados.</p></div><button class="modal-close" id="account-delete-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="account-delete-form" class="modal-form"><div class="field"><label for="account-delete-password">Confirme sua senha atual</label><input id="account-delete-password" name="password" type="password" autocomplete="current-password" required></div><div id="account-delete-error" class="account-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary-button" id="account-delete-cancel">Cancelar</button><button type="submit" id="account-delete-submit" class="primary-button danger-button">Desativar conta</button></div></form></section></div>
+  <div id="owner-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title"><header class="modal-head"><div><h2 id="owner-modal-title">Adicionar proprietário</h2><p>Cadastre o titular do imóvel e mantenha o histórico em dia.</p></div><button class="modal-close" id="owner-modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="owner-form" class="modal-form"><div class="form-grid"><div class="field"><label for="owner-name-input">Nome completo *</label><input id="owner-name-input" name="name" required minlength="3" pattern=".*\s+.*" autocomplete="name" placeholder="Ex.: Carlos Almeida" title="Informe nome e sobrenome."></div><div class="field"><label for="owner-phone-input">Telefone *</label><input id="owner-phone-input" name="phone" type="tel" autocomplete="tel" required placeholder="(11) 99999-9999" title="Informe um telefone com 8 a 15 dígitos."></div><div class="field"><label for="owner-email-input">E-mail</label><input id="owner-email-input" name="email" type="email" placeholder="carlos@email.com"></div><div class="field"><label for="owner-status-input">Status</label><select id="owner-status-input" name="status"><option value="Disponível">Disponível</option><option value="Reservado">Reservado</option><option value="Em negociação">Em negociação</option><option value="Vendido">Vendido</option></select></div><div class="field"><label for="owner-property-input">Imóvel *</label><input id="owner-property-input" name="property" required minlength="3" placeholder="Ex.: Apartamento no Jardim Primavera" title="Informe o imóvel do proprietário."></div><div class="field"><label for="owner-value-input">Valor do imóvel (R$)</label><input id="owner-value-input" name="value" type="number" min="0" step="1000" placeholder="850000"></div><div class="field full"><label for="owner-address-input">Endereço</label><input id="owner-address-input" name="address" placeholder="Ex.: Rua das Palmeiras, 123"></div><div class="field"><label for="owner-city-input">Cidade</label><input id="owner-city-input" name="city" placeholder="Ex.: São Paulo"></div><div class="field full"><label for="owner-notes-input">Observações</label><textarea id="owner-notes-input" name="notes" maxlength="5000" placeholder="Informações relevantes sobre o imóvel, disponibilidade e preferências do proprietário..."></textarea></div></div><div class="owner-requirements" aria-live="polite"><div class="owner-requirement" data-owner-req="name">Nome completo informado</div><div class="owner-requirement" data-owner-req="phone">Telefone válido</div><div class="owner-requirement" data-owner-req="property">Imóvel informado</div></div><div class="modal-actions"><button type="button" class="secondary-button" id="owner-cancel">Cancelar</button><button type="submit" id="owner-submit-button" class="primary-button" disabled><i data-lucide="building-2"></i>Salvar proprietário</button></div></form></section></div>
   <div id="toast" class="toast"><i data-lucide="circle-check" style="width:15px;height:15px"></i><span id="toast-message">Lead salvo.</span></div>
   <script>
     const stages = ["Lead", "Atendimento", "Agendamento", "Visita", "Proposta", "Venda concretizada", "Venda perdida"];
@@ -823,21 +887,60 @@
       if (stageChart) stageChart.destroy();
       stageChart = new Chart(document.getElementById("stage-chart"), { type: "doughnut", data: { labels: stages, datasets: [{ data: stages.map(stage => periodLeads.filter(lead => lead.stage === stage).length), backgroundColor: stageColors, borderColor: "#fff", borderWidth: 3, hoverOffset: 4 }] }, options: { ...baseOptions, cutout: "68%", plugins: { ...baseOptions.plugins, legend: { ...baseOptions.plugins.legend, position: "right", labels: { ...baseOptions.plugins.legend.labels, padding: 12 } } } } });
     }
-    function refresh() { renderBoard(); renderLeadRegistry(); renderDashboard(); renderCalendar(); }
+    let owners = [];
+    function renderOwnerRegistry() {
+      const query = (document.getElementById("owner-search")?.value || "").trim().toLocaleLowerCase("pt-BR");
+      const filteredOwners = owners.filter(owner => {
+        const haystack = [owner.name, owner.phone, owner.email, owner.property, owner.address, owner.city, owner.status].join(" ").toLocaleLowerCase("pt-BR");
+        return !query || haystack.includes(query);
+      });
+      const countText = filteredOwners.length === owners.length
+        ? `${owners.length} ${owners.length === 1 ? "proprietário" : "proprietários"}`
+        : `${filteredOwners.length} de ${owners.length} proprietários`;
+      document.getElementById("owner-count").textContent = countText;
+      document.getElementById("nav-owner-count").textContent = owners.length;
+      document.getElementById("owner-registry-body").innerHTML = filteredOwners.length
+        ? filteredOwners.map(owner => `<tr><td><div class="registry-lead-name">${safe(owner.name)}</div><div class="registry-lead-contact">${safe(owner.phone || "Sem telefone")}</div></td><td>${safe(owner.property || "Não informado")}</td><td>${safe(owner.phone || "Sem telefone")}</td><td>${safe(owner.email || "Sem e-mail")}</td><td class="registry-value">${currency(owner.value)}</td><td><span class="registry-stage">${safe(owner.status || "Disponível")}</span></td></tr>`).join("")
+        : `<tr><td class="registry-empty" colspan="6">${owners.length ? "Nenhum proprietário corresponde à busca." : "Nenhum proprietário cadastrado."}</td></tr>`;
+      if (window.lucide) lucide.createIcons();
+    }
+    function refresh() { renderBoard(); renderLeadRegistry(); renderOwnerRegistry(); renderDashboard(); renderCalendar(); }
     function switchView(view) {
       activeView = view;
       document.getElementById("dashboard-view").classList.toggle("hidden", view !== "dashboard");
       document.getElementById("pipeline-view").classList.toggle("visible", view === "pipeline");
       document.getElementById("leads-view").classList.toggle("visible", view === "leads");
+      document.getElementById("owners-view").classList.toggle("visible", view === "owners");
       document.getElementById("calendar-view").classList.toggle("visible", view === "calendar");
-      document.getElementById("breadcrumb-current").textContent = view === "dashboard" ? "Visão geral" : view === "pipeline" ? "Pipeline de vendas" : view === "leads" ? "Cadastro de leads" : "Agenda";
+      document.getElementById("breadcrumb-current").textContent = view === "dashboard" ? "Visão geral" : view === "pipeline" ? "Pipeline de vendas" : view === "leads" ? "Cadastro de leads" : view === "owners" ? "Proprietários" : "Agenda";
       document.querySelectorAll("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
       if (view === "dashboard") renderDashboard();
       if (view === "leads") renderLeadRegistry();
+      if (view === "owners") renderOwnerRegistry();
       if (view === "calendar") renderCalendar();
     }
     function openModal() { document.getElementById("lead-stage-input").value = activeStage; document.getElementById("lead-modal").classList.add("open"); document.getElementById("lead-name-input").focus(); }
     function closeModal() { document.getElementById("lead-modal").classList.remove("open"); }
+    function updateOwnerRequirements() {
+      const form = document.getElementById("owner-form");
+      const name = (form.querySelector("#owner-name-input").value || "").trim();
+      const phone = (form.querySelector("#owner-phone-input").value || "").replace(/\D/g, "");
+      const property = (form.querySelector("#owner-property-input").value || "").trim();
+      const checks = {
+        name: name.split(/\s+/).filter(Boolean).length >= 2,
+        phone: phone.length >= 8 && phone.length <= 15,
+        property: property.length >= 3
+      };
+      form.querySelectorAll("[data-owner-req]").forEach(item => {
+        const key = item.dataset.ownerReq;
+        item.classList.toggle("valid", Boolean(checks[key]));
+      });
+      const submitButton = document.getElementById("owner-submit-button");
+      submitButton.disabled = !Object.values(checks).every(Boolean);
+      submitButton.title = submitButton.disabled ? "Preencha nome, telefone e imóvel para salvar" : "Cadastro pronto para envio";
+    }
+    function openOwnerModal() { const form = document.getElementById("owner-form"); form.reset(); updateOwnerRequirements(); document.getElementById("owner-modal").classList.add("open"); document.getElementById("owner-name-input").focus(); }
+    function closeOwnerModal() { document.getElementById("owner-modal").classList.remove("open"); document.getElementById("owner-form").reset(); updateOwnerRequirements(); }
     function openNotesModal(leadId) {
       const lead = leads.find(item => item.id === leadId);
       if (!lead) return;
@@ -871,6 +974,71 @@
       const csv = [headers,...rows].map(row => row.map(value => `"${String(value ?? "").replace(/"/g,'""')}"`).join(";")).join("\r\n");
       const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"})); link.download = "leads-casa-norte.csv"; link.click(); URL.revokeObjectURL(link.href); notify("Arquivo CSV exportado.");
     }
+    function updatePrintSummary() {
+      const activeLeads = leads.filter(lead => lead.stage && !["Venda concluída", "Perdida"].includes(lead.stage)).length;
+      const revenue = leads.filter(lead => lead.stage === "Venda concluída").reduce((sum, lead) => sum + (Number(lead.value) || 0), 0);
+      const proposals = leads.filter(lead => lead.stage === "Proposta").length;
+      const visits = leads.filter(lead => lead.stage === "Visita").length;
+      const titleMap = {
+        "dashboard-view": "Visão geral",
+        "pipeline-view": "Pipeline de vendas",
+        "leads-view": "Leads cadastradas",
+        "calendar-view": "Agenda"
+      };
+      const currentTarget = document.querySelector(".report-visible") || document.getElementById("dashboard-view");
+      const reportTitle = document.getElementById("print-report-title-text");
+      if (reportTitle) reportTitle.textContent = titleMap[currentTarget?.id] || "Relatório executivo";
+      const summary = document.getElementById("print-report-summary");
+      if (!summary) return;
+      summary.innerHTML = `
+        <div class="print-summary-card">
+          <div class="print-summary-label">Leads ativas</div>
+          <div class="print-summary-value">${activeLeads}</div>
+          <div class="print-summary-foot">Em andamento</div>
+        </div>
+        <div class="print-summary-card">
+          <div class="print-summary-label">Visitas</div>
+          <div class="print-summary-value">${visits}</div>
+          <div class="print-summary-foot">Na operação</div>
+        </div>
+        <div class="print-summary-card">
+          <div class="print-summary-label">Propostas</div>
+          <div class="print-summary-value">${proposals}</div>
+          <div class="print-summary-foot">Em análise</div>
+        </div>
+        <div class="print-summary-card">
+          <div class="print-summary-label">VGV</div>
+          <div class="print-summary-value">R$ ${Number(revenue).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</div>
+          <div class="print-summary-foot">Concluído</div>
+        </div>
+      `;
+    }
+    function bindPrintButtons() {
+      document.querySelectorAll(".print-report-button").forEach(button => {
+        button.addEventListener("click", () => {
+          const targetId = button.dataset.printTarget || "dashboard-view";
+          const targetSection = document.getElementById(targetId);
+          if (!targetSection) {
+            window.print();
+            return;
+          }
+          const targetView = targetId.replace("-view", "");
+          if (activeView !== targetView) switchView(targetView);
+          document.querySelectorAll(".dashboard-view, .pipeline-view, .leads-view, .owners-view, .calendar-view").forEach((section) => {
+            section.classList.toggle("report-visible", section.id === targetId);
+          });
+          updatePrintSummary();
+          document.body.classList.add("report-print-mode");
+          requestAnimationFrame(() => {
+            window.print();
+            setTimeout(() => {
+              document.body.classList.remove("report-print-mode");
+              document.querySelectorAll(".dashboard-view, .pipeline-view, .leads-view, .owners-view, .calendar-view").forEach((section) => section.classList.remove("report-visible"));
+            }, 500);
+          });
+        });
+      });
+    }
     async function initializeCRM() {
       try {
         const { user } = await apiRequest("/api/me");
@@ -896,6 +1064,7 @@
             .catch(() => {});
         }, 30_000);
         leads = (await apiRequest("/api/leads")).leads;
+        owners = (await apiRequest("/api/owners")).owners;
         if (!leads.length && user.role === "admin") {
           const result = await apiRequest("/api/leads/seed", { method: "POST", body: JSON.stringify({ leads: seedLeads }) });
           leads = result.leads;
@@ -954,6 +1123,32 @@
     document.getElementById("new-lead-dashboard").addEventListener("click", openModal);
     document.getElementById("new-lead-pipeline").addEventListener("click", openModal);
     document.getElementById("new-lead-registry").addEventListener("click", () => { activeStage = "Lead"; openModal(); });
+    document.getElementById("new-owner-registry").addEventListener("click", openOwnerModal);
+    document.getElementById("owner-search").addEventListener("input", renderOwnerRegistry);
+    document.getElementById("owner-form").addEventListener("input", updateOwnerRequirements);
+    document.getElementById("owner-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      updateOwnerRequirements();
+      const submitButton = document.getElementById("owner-submit-button");
+      if (submitButton.disabled) {
+        notify("Preencha nome, telefone e imóvel antes de salvar o proprietário.");
+        return;
+      }
+      const owner = Object.fromEntries(new FormData(form).entries());
+      owner.value = Number(owner.value) || 0;
+      try {
+        await apiRequest("/api/owners", { method: "POST", body: JSON.stringify(owner) });
+        owners = (await apiRequest("/api/owners")).owners;
+        closeOwnerModal();
+        switchView("owners");
+        refresh();
+        notify("Proprietário salvo com sucesso.");
+      } catch (error) { notify(error.message); }
+    });
+    document.getElementById("owner-modal-close").addEventListener("click", closeOwnerModal);
+    document.getElementById("owner-cancel").addEventListener("click", closeOwnerModal);
+    document.getElementById("owner-modal").addEventListener("click", event => { if (event.target.id === "owner-modal") closeOwnerModal(); });
     document.getElementById("export-button").addEventListener("click", downloadCsv);
     document.getElementById("logout-button").addEventListener("click", async event => {
       const button = event.currentTarget;
@@ -1011,7 +1206,7 @@
         notify("Anotações salvas.");
       } catch (error) { notify(error.message); }
     });
-    document.addEventListener("keydown", event => { if (event.key === "Escape") { closeModal(); closeNotesModal(); closeAccountDeleteModal(); } });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") { closeModal(); closeOwnerModal(); closeNotesModal(); closeAccountDeleteModal(); } });
     document.getElementById("lead-stage-input").innerHTML = stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("");
     document.getElementById("lead-agent-input").innerHTML = agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("");
     document.getElementById("registry-stage-filter").innerHTML = `<option value="">Todas as etapas</option>${stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("")}`;
@@ -1067,6 +1262,7 @@
     }, 15000);
     mountLeadDocumentPickers();
     if (window.lucide) lucide.createIcons();
+    bindPrintButtons();
     initializeCRM();
   </script>
 </body>

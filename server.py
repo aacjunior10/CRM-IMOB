@@ -65,6 +65,11 @@ def initialize_db():
                     data TEXT NOT NULL,
                     updated_at BIGINT NOT NULL
                 )""",
+                """CREATE TABLE IF NOT EXISTS owners (
+                    id TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    updated_at BIGINT NOT NULL
+                )""",
                 """CREATE TABLE IF NOT EXISTS lead_documents (
                     id BIGSERIAL PRIMARY KEY,
                     lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
@@ -78,6 +83,7 @@ def initialize_db():
                 "CREATE INDEX IF NOT EXISTS sessions_last_seen ON sessions(last_seen)",
                 "CREATE INDEX IF NOT EXISTS login_attempts_lookup ON login_attempts(address, username, attempted_at)",
                 "CREATE INDEX IF NOT EXISTS leads_updated ON leads(updated_at DESC)",
+                "CREATE INDEX IF NOT EXISTS owners_updated ON owners(updated_at DESC)",
                 "CREATE INDEX IF NOT EXISTS lead_documents_lookup ON lead_documents(lead_id, created_at DESC)",
             )
             for statement in statements:
@@ -126,6 +132,12 @@ def initialize_db():
                 updated_at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS leads_updated ON leads(updated_at DESC);
+            CREATE TABLE IF NOT EXISTS owners (
+                id TEXT PRIMARY KEY,
+                data TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS owners_updated ON owners(updated_at DESC);
             CREATE TABLE IF NOT EXISTS lead_documents (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
@@ -332,6 +344,13 @@ class CRMHandler(BaseHTTPRequestHandler):
                 rows = db.execute("SELECT data, updated_at FROM leads ORDER BY updated_at DESC, id DESC").fetchall()
             self.send_json(200, {"leads": [{**json.loads(row["data"]), "updatedAt": row["updated_at"]} for row in rows]})
             return
+        if path == "/api/owners":
+            if not self.require_user():
+                return
+            with connect_db() as db:
+                rows = db.execute("SELECT data, updated_at FROM owners ORDER BY updated_at DESC, id DESC").fetchall()
+            self.send_json(200, {"owners": [{**json.loads(row["data"]), "updatedAt": row["updated_at"]} for row in rows]})
+            return
         lead_documents_prefix = "/api/leads/"
         if path.startswith(lead_documents_prefix) and path.endswith("/documents"):
             lead_id = unquote(path[len(lead_documents_prefix):-len("/documents")])
@@ -405,6 +424,8 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.delete_own_account(data)
         elif path == "/api/leads":
             self.create_lead(data)
+        elif path == "/api/owners":
+            self.create_owner(data)
         elif path == "/api/leads/seed":
             self.seed_leads(data)
         else:
@@ -434,6 +455,10 @@ class CRMHandler(BaseHTTPRequestHandler):
         document_prefix = "/api/lead-documents/"
         if path.startswith(document_prefix):
             self.delete_lead_document(unquote(path[len(document_prefix):]))
+            return
+        owner_prefix = "/api/owners/"
+        if path.startswith(owner_prefix):
+            self.delete_owner(unquote(path[len(owner_prefix):]))
             return
         prefix = "/api/users/"
         if not path.startswith(prefix):
@@ -559,6 +584,19 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         self.send_json(200, {"ok": True})
 
+    def delete_owner(self, owner_id):
+        if not self.require_user():
+            return
+        if not owner_id:
+            self.send_json(400, {"error": "Proprietário inválido."})
+            return
+        with connect_db() as db:
+            deleted = db.execute("DELETE FROM owners WHERE id = ?", (owner_id,)).rowcount
+        if not deleted:
+            self.send_json(404, {"error": "Proprietário não encontrado."})
+            return
+        self.send_json(200, {"ok": True})
+
     def create_lead(self, data):
         if not self.require_user():
             return
@@ -570,6 +608,18 @@ class CRMHandler(BaseHTTPRequestHandler):
         with connect_db() as db:
             db.execute("INSERT INTO leads(id, data, updated_at) VALUES (?, ?, ?)", (lead["id"], json.dumps(lead, ensure_ascii=False), int(time.time())))
         self.send_json(201, {"lead": lead})
+
+    def create_owner(self, data):
+        if not self.require_user():
+            return
+        owner = self.validate_owner(data)
+        if not owner:
+            return
+        owner["id"] = secrets.token_urlsafe(12)
+        owner["updated"] = "Agora"
+        with connect_db() as db:
+            db.execute("INSERT INTO owners(id, data, updated_at) VALUES (?, ?, ?)", (owner["id"], json.dumps(owner, ensure_ascii=False), int(time.time())))
+        self.send_json(201, {"owner": owner})
 
     def seed_leads(self, data):
         if not self.require_user(admin=True):
@@ -645,6 +695,55 @@ class CRMHandler(BaseHTTPRequestHandler):
             "nextActionAt": next_action_at,
             "notes": str(data.get("notes", ""))[:5000],
             "source": str(data.get("source", "Contato direto"))[:100],
+        }
+
+    def validate_owner(self, data, respond=True):
+        if not isinstance(data, dict):
+            if respond:
+                self.send_json(400, {"error": "Dados do proprietário inválidos."})
+            return None
+        name = str(data.get("name", "")).strip()[:100]
+        phone = str(data.get("phone", "")).strip()[:40]
+        email = str(data.get("email", "")).strip().lower()[:254]
+        property_name = str(data.get("property", "")).strip()[:200]
+        status = str(data.get("status", "Disponível")).strip()[:30]
+        address = str(data.get("address", "")).strip()[:200]
+        city = str(data.get("city", "")).strip()[:80]
+        notes = str(data.get("notes", "")).strip()[:5000]
+        value = data.get("value", 0)
+        if len(name.split()) < 2:
+            if respond:
+                self.send_json(400, {"error": "Informe o nome completo do proprietário."})
+            return None
+        phone_digits = re.sub(r"\D", "", phone)
+        if not 8 <= len(phone_digits) <= 15:
+            if respond:
+                self.send_json(400, {"error": "Informe um telefone válido para o proprietário."})
+            return None
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            if respond:
+                self.send_json(400, {"error": "Informe um e-mail válido para o proprietário."})
+            return None
+        try:
+            value = max(0, min(float(value or 0), 1_000_000_000_000))
+        except (TypeError, ValueError):
+            if respond:
+                self.send_json(400, {"error": "Valor do imóvel inválido."})
+            return None
+        valid_status = {"Disponível", "Reservado", "Vendido", "Em negociação"}
+        if status not in valid_status:
+            status = "Disponível"
+        return {
+            "name": name,
+            "phone": phone,
+            "email": email,
+            "property": property_name,
+            "address": address,
+            "city": city,
+            "value": value,
+            "status": status,
+            "notes": notes,
+            "source": "Cadastro do proprietário",
         }
 
     def update_lead(self, lead_id, data):
@@ -804,6 +903,14 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         try:
             with connect_db() as db:
+                db.execute("BEGIN IMMEDIATE")
+                existing_email = db.execute(
+                    "SELECT 1 FROM users WHERE lower(email) = ? LIMIT 1",
+                    (email,),
+                ).fetchone()
+                if existing_email:
+                    self.send_json(409, {"error": "Este e-mail já está cadastrado."})
+                    return
                 cursor = db.execute("INSERT INTO users(name, username, email, photo, password_hash, role, active, approved) VALUES (?, ?, ?, ?, ?, 'member', 0, 0)", (name, username, email, photo, hash_password(password)))
                 user_id = cursor.lastrowid
         except integrity_errors():

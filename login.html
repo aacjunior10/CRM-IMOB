@@ -70,6 +70,10 @@
     .toggle-password {
       position:absolute; right:12px; top:50%; transform:translateY(-50%);
       border:0; background:transparent; color:#5d736b; font-size:12px; font-weight:700; cursor:pointer;
+      opacity:0; visibility:hidden; transition:opacity .15s ease, visibility .15s ease;
+    }
+    .toggle-password.visible {
+      opacity:1; visibility:visible;
     }
     .actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:4px; }
     .link-button { color:var(--green); font-size:12px; font-weight:700; text-decoration:none; }
@@ -138,7 +142,7 @@
         <div class="field">
           <label for="username">Usuário</label>
           <div class="input-wrap">
-            <input id="username" name="username" type="text" placeholder="seu.usuario" autocomplete="username" required>
+            <input id="username" name="username" type="text" placeholder="seu.usuario" autocomplete="username" required autofocus>
           </div>
         </div>
 
@@ -180,6 +184,12 @@
       message.className = 'alert ' + kind;
     }
 
+    function clearMessage() {
+      if (!message.textContent) return;
+      message.textContent = '';
+      message.className = 'alert';
+    }
+
     const loginChecks = {
       username: () => document.getElementById('username').value.trim().length > 0,
       password: () => passwordInput.value.length >= 12
@@ -192,18 +202,25 @@
         const item = document.querySelector(`.req-item[data-check="${key}"]`);
         if (item) item.classList.toggle('valid', valid);
       });
+
+      togglePassword.classList.toggle('visible', passwordInput.value.length > 0);
+      togglePassword.setAttribute('aria-pressed', String(passwordInput.type === 'text'));
       submitButton.disabled = !allValid;
+      clearMessage();
     }
 
     ['username', 'password'].forEach((fieldId) => {
-      document.getElementById(fieldId).addEventListener('input', updateLoginState);
-      document.getElementById(fieldId).addEventListener('change', updateLoginState);
+      const field = document.getElementById(fieldId);
+      field.addEventListener('input', updateLoginState);
+      field.addEventListener('change', updateLoginState);
     });
 
     togglePassword.addEventListener('click', () => {
+      if (!passwordInput.value.length) return;
       const visible = passwordInput.type === 'text';
       passwordInput.type = visible ? 'password' : 'text';
       togglePassword.textContent = visible ? 'Mostrar' : 'Ocultar';
+      togglePassword.setAttribute('aria-pressed', String(!visible));
     });
 
     form.addEventListener('submit', async (event) => {
