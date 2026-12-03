@@ -1,6 +1,7 @@
 import io
 from email.message import Message
 from threading import Lock
+from urllib.parse import parse_qsl, urlencode
 
 from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
@@ -84,9 +85,25 @@ async def _dispatch(request: Request):
         if len(chunks) > _MAX_REQUEST_BYTES:
             return Response(status_code=413, content="Request body too large")
 
-    request_path = request.scope.get("raw_path", request.url.path.encode("utf-8")).decode("latin-1")
-    if request.scope.get("query_string"):
-        request_path += "?" + request.scope["query_string"].decode("latin-1")
+    query_string = request.scope.get("query_string", b"").decode("latin-1")
+    query_items = parse_qsl(query_string, keep_blank_values=True)
+    forwarded_path = next(
+        (value for name, value in query_items if name == "__vercel_path"),
+        None,
+    )
+    if forwarded_path is not None:
+        if forwarded_path != "/api" and not forwarded_path.startswith("/api/"):
+            return Response(status_code=404, content="Not found")
+        request_path = forwarded_path
+        forwarded_query = urlencode(
+            [(name, value) for name, value in query_items if name != "__vercel_path"]
+        )
+        if forwarded_query:
+            request_path += "?" + forwarded_query
+    else:
+        request_path = request.scope.get("raw_path", request.url.path.encode("utf-8")).decode("latin-1")
+        if query_string:
+            request_path += "?" + query_string
 
     headers = Message()
     for name, value in request.headers.items():

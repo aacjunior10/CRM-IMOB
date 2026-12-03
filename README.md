@@ -57,7 +57,7 @@ Para acesso por outros computadores da rede local, use `CRM_HOST=0.0.0.0`. Para 
 
 ## Publicação na Vercel
 
-O projeto também expõe as páginas e rotas da API pelo aplicativo ASGI em `app.py`. Na Vercel, vincule um banco PostgreSQL gerenciado (por exemplo, Neon) e configure a variável `DATABASE_URL` com a URL de conexão **pooled** do banco. Não salve essa URL nos arquivos do projeto. A Vercel deve detectar o aplicativo Python por `app.py` e `requirements.txt`; faça um novo deploy depois de configurar a variável. Sem uma URL PostgreSQL, o aplicativo na Vercel falha explicitamente em vez de gravar dados em um disco temporário.
+O projeto também expõe as páginas e rotas da API pelo aplicativo ASGI em `app.py`. O arquivo `api/index.py` publica a função Python e `vercel.json` encaminha as rotas `/api/*` para ela, preservando o caminho original da API. Na Vercel, vincule um banco PostgreSQL gerenciado (por exemplo, Neon) e configure a variável `DATABASE_URL` com a URL de conexão **pooled** do banco. Não salve essa URL nos arquivos do projeto. Faça um novo deploy depois de configurar a variável. Sem uma URL PostgreSQL, o aplicativo na Vercel falha explicitamente em vez de gravar dados em um disco temporário.
 
 Crie/vincule o banco PostgreSQL antes do primeiro deploy. Cadastre `DATABASE_URL` no painel da Vercel para produção (e preview, se usado) e mantenha essa variável também no terminal apenas durante a migração. Não envie a URL de conexão pelo chat nem a inclua no repositório.
 
