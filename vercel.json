@@ -7,6 +7,22 @@
   },
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/index?__vercel_path=/"
+    },
+    {
+      "source": "/admin",
+      "destination": "/api/index?__vercel_path=/admin"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/index?__vercel_path=/login"
+    },
+    {
+      "source": "/cadastro",
+      "destination": "/api/index?__vercel_path=/cadastro"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?__vercel_path=/api/:path*"
     }

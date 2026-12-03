@@ -92,7 +92,9 @@ async def _dispatch(request: Request):
         None,
     )
     if forwarded_path is not None:
-        if forwarded_path != "/api" and not forwarded_path.startswith("/api/"):
+        if forwarded_path not in {"/", "/admin", "/login", "/cadastro"} and (
+            forwarded_path != "/api" and not forwarded_path.startswith("/api/")
+        ):
             return Response(status_code=404, content="Not found")
         request_path = forwarded_path
         forwarded_query = urlencode(
