@@ -484,6 +484,22 @@ class CRMHandler(BaseHTTPRequestHandler):
                 online = db.execute("SELECT COUNT(DISTINCT sessions.user_id) FROM sessions JOIN users ON users.id = sessions.user_id WHERE users.active = 1 AND sessions.expires_at > ? AND sessions.last_seen > ?", (int(time.time()), int(time.time()) - ONLINE_WINDOW_SECONDS)).fetchone()[0]
             self.send_json(200, {"users": [dict(item) for item in users], "capacity": "unlimited", "online": online, "currentUserId": user["id"]})
             return
+        if path == "/api/agents":
+            user = self.require_user()
+            if not user:
+                return
+            with connect_db() as db:
+                if user["role"] == "admin":
+                    rows = db.execute(
+                        "SELECT name FROM users WHERE role = 'member' AND active = 1 AND approved = 1 ORDER BY lower(name), id"
+                    ).fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT name FROM users WHERE id = ? AND role = 'member' AND active = 1 AND approved = 1",
+                        (user["id"],),
+                    ).fetchall()
+            self.send_json(200, {"agents": [row["name"] for row in rows]})
+            return
         if path == "/api/leads":
             user = self.require_user()
             if not user:

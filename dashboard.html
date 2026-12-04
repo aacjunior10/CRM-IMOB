@@ -513,7 +513,7 @@
   <div id="toast" class="toast"><i data-lucide="circle-check" style="width:15px;height:15px"></i><span id="toast-message">Lead salvo.</span></div>
   <script>
     const stages = ["Lead", "Atendimento", "Agendamento", "Visita", "Proposta", "Venda concretizada", "Venda perdida"];
-    const agents = ["Marina Costa", "Rafael Mendes", "Juliana Alves", "Pedro Nunes"];
+    let agents = [];
     const stageColors = ["#d2ae42", "#326f9f", "#4b8d5c", "#c66b2c", "#6841a0", "#b44747", "#111111"];
     const seedLeads = [
       { id: "l1", name: "Camila Rodrigues", phone: "(11) 99842-1023", email: "camila.r@email.com", property: "Apto. 3 quartos · Jardins", value: 1280000, stage: "Proposta", agent: "Marina Costa", priority: "Alta", nextAction: "Revisar contraproposta", source: "Indicação", updated: "Hoje, 10:42" },
@@ -952,6 +952,15 @@
       if (Array.isArray(owner.properties) && owner.properties.length) return owner.properties;
       return [{ property: owner.property || "", address: owner.address || "", city: owner.city || "", value: owner.value || 0, status: owner.status || "Disponível" }];
     }
+    function renderAgentOptions(user) {
+      const leadAgentInput = document.getElementById("lead-agent-input");
+      const registryAgentFilter = document.getElementById("registry-agent-filter");
+      const selectedAgent = user.role === "admin" ? leadAgentInput.value : user.name;
+      leadAgentInput.innerHTML = `<option value="">${agents.length ? "Selecione um corretor" : "Nenhum corretor ativo cadastrado"}</option>${agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("")}`;
+      leadAgentInput.disabled = agents.length === 0;
+      leadAgentInput.value = agents.includes(selectedAgent) ? selectedAgent : "";
+      registryAgentFilter.innerHTML = `<option value="">Todos os corretores</option>${agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("")}`;
+    }
     function renderOwnerRegistry() {
       const query = (document.getElementById("owner-search")?.value || "").trim().toLocaleLowerCase("pt-BR");
       const filteredOwners = owners.filter(owner => {
@@ -1249,6 +1258,9 @@
             scheduleIdleCheck();
           }
         }, 10_000);
+        agents = (await apiRequest("/api/agents")).agents;
+        if (!Array.isArray(agents)) throw new Error("Não foi possível carregar os corretores cadastrados.");
+        renderAgentOptions(user);
         leads = (await apiRequest("/api/leads")).leads;
         appointments = (await apiRequest("/api/appointments")).appointments;
         owners = (await apiRequest("/api/owners")).owners;
@@ -1478,9 +1490,8 @@
     });
     document.addEventListener("keydown", event => { if (event.key === "Escape") { closeModal(); closeOwnerModal(); closeNotesModal(); closeAppointmentModal(); closeAccountDeleteModal(); } });
     document.getElementById("lead-stage-input").innerHTML = stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("");
-    document.getElementById("lead-agent-input").innerHTML = agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("");
     document.getElementById("registry-stage-filter").innerHTML = `<option value="">Todas as etapas</option>${stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("")}`;
-    document.getElementById("registry-agent-filter").innerHTML = `<option value="">Todos os corretores</option>${agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("")}`;
+    document.getElementById("registry-agent-filter").innerHTML = `<option value="">Todos os corretores</option>`;
     document.getElementById("calendar-prev").addEventListener("click", () => {
       calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
       selectedCalendarDate = localDateKey(calendarMonth);
