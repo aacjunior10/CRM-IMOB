@@ -752,6 +752,7 @@
           return { kind: "appointment", appointment, lead: leads.find(lead => lead.id === appointment.leadId), date, dateKey: localDateKey(date) };
         }).filter(item => item.lead && !Number.isNaN(item.date.getTime())))
         .sort((first, second) => first.date - second.date);
+      return reminders;
     }
     function renderCalendar() {
       const year = calendarMonth.getFullYear();
