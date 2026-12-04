@@ -970,6 +970,7 @@
       document.getElementById("breadcrumb-current").textContent = view === "dashboard" ? "Visão geral" : view === "pipeline" ? "Pipeline de vendas" : view === "leads" ? "Cadastro de leads" : view === "owners" ? "Proprietários" : "Agenda";
       document.querySelectorAll("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
       if (view === "dashboard") renderDashboard();
+      if (view === "pipeline") renderBoard();
       if (view === "leads") renderLeadRegistry();
       if (view === "owners") renderOwnerRegistry();
       if (view === "calendar") renderCalendar();
