@@ -119,6 +119,12 @@
     }
     .delete-button:hover { background:#ffe3dd; }
     .delete-button:disabled { opacity:.6; cursor:wait; }
+    .approve-button {
+      margin-right:6px; border:1px solid #bfe0c5; border-radius:8px; padding:7px 10px;
+      background:#edf8ef; color:#2a6449; font-weight:700; cursor:pointer;
+    }
+    .approve-button:hover { background:#dff1e3; }
+    .approve-button:disabled { opacity:.6; cursor:wait; }
     @media (max-width:900px) {
       .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .layout { grid-template-columns:1fr; }
@@ -238,12 +244,12 @@
       totalUsersEl.textContent = users.length;
       activeUsersEl.textContent = users.filter(user => user.active).length;
       adminUsersEl.textContent = users.filter(user => user.role === 'admin' && user.active).length;
-      pendingUsersEl.textContent = users.filter(user => !user.approved && user.active).length;
+      pendingUsersEl.textContent = users.filter(user => !user.approved).length;
     }
 
     function statusBadge(user) {
-      if (!user.active) return '<span class="badge inactive">Inativo</span>';
       if (!user.approved) return '<span class="badge pending">Pendente</span>';
+      if (!user.active) return '<span class="badge inactive">Inativo</span>';
       return '<span class="badge active">Ativo</span>';
     }
 
@@ -276,7 +282,7 @@
                 <td class="muted">${user.email || '-'}</td>
                 <td>${roleBadge(user)}</td>
                 <td>${statusBadge(user)}</td>
-                <td>${user.id === data.currentUserId ? '-' : `<button class="delete-button" type="button" data-user-id="${user.id}">Excluir</button>`}</td>
+                <td>${user.id === data.currentUserId ? '-' : `${!user.approved ? `<button class="approve-button" type="button" data-user-id="${user.id}">Aprovar</button>` : ''}<button class="delete-button" type="button" data-user-id="${user.id}">Excluir</button>`}</td>
               </tr>
             `).join('')
           : '<tr><td colspan="5" class="muted">Nenhum usuário encontrado.</td></tr>';
@@ -288,26 +294,31 @@
     searchInput.addEventListener('input', loadUsers);
 
     tableBody.addEventListener('click', async (event) => {
-      const button = event.target.closest('.delete-button');
+      const button = event.target.closest('.approve-button, .delete-button');
       if (!button) return;
 
       const userName = button.closest('tr').querySelector('.user-cell strong').textContent;
-      if (!window.confirm(`Excluir permanentemente o usuário ${userName}? Esta ação não pode ser desfeita.`)) return;
+      const approving = button.classList.contains('approve-button');
+      if (!approving && !window.confirm(`Excluir permanentemente o usuário ${userName}? Esta ação não pode ser desfeita.`)) return;
 
       button.disabled = true;
-      button.textContent = 'Excluindo...';
+      button.textContent = approving ? 'Aprovando...' : 'Excluindo...';
       try {
         const response = await fetch(`/api/users/${encodeURIComponent(button.dataset.userId)}`, {
-          method: 'DELETE',
-          credentials: 'same-origin'
+          method: approving ? 'PATCH' : 'DELETE',
+          credentials: 'same-origin',
+          ...(approving ? {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ approved: true })
+          } : {})
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Erro ao excluir usuário.');
+        if (!response.ok) throw new Error(result.error || (approving ? 'Erro ao aprovar usuário.' : 'Erro ao excluir usuário.'));
         await loadUsers();
       } catch (error) {
         window.alert(error.message);
         button.disabled = false;
-        button.textContent = 'Excluir';
+        button.textContent = approving ? 'Aprovar' : 'Excluir';
       }
     });
 

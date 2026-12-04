@@ -4,6 +4,28 @@ import sqlite3
 from pathlib import Path
 
 
+def _load_local_database_settings():
+    env_file = Path(__file__).resolve().parent / ".env.local"
+    if not env_file.is_file():
+        return
+
+    for raw_line in env_file.read_text(encoding="utf-8-sig").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key not in {"DATABASE_URL", "POSTGRES_URL", "CRM_REQUIRE_POSTGRES"}:
+            continue
+        if key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+_load_local_database_settings()
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
 SQLITE_DATABASE = Path(os.environ.get("CRM_DATABASE", Path(__file__).resolve().parent / "casa_norte.sqlite3"))
 
@@ -93,6 +115,9 @@ def connect_db():
             psycopg.connect(DATABASE_URL, connect_timeout=10, row_factory=dict_row),
             postgres=True,
         )
+
+    if os.environ.get("CRM_REQUIRE_POSTGRES") == "1":
+        raise RuntimeError("Configure DATABASE_URL no arquivo .env.local para usar o PostgreSQL remoto.")
 
     if os.environ.get("VERCEL") == "1":
         raise RuntimeError("Configure DATABASE_URL ou POSTGRES_URL no projeto Vercel.")

@@ -162,6 +162,14 @@
     .registry-lead-contact { margin-top: 3px; color: #8b9990; font-size: 9px; }
     .registry-stage { display: inline-block; padding: 4px 7px; border-radius: 4px; background: #f0f3ee; color: #52685d; font-size: 9px; white-space: nowrap; }
     .registry-value { color: #315a48 !important; font-weight: 700 !important; white-space: nowrap; }
+    .owner-properties { display: grid; gap: 10px; }
+    .owner-property-card { padding: 11px; border: 1px solid #e8eee8; border-radius: 8px; background: #fafcf9; }
+    .owner-property-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: #315a48; font-size: 10px; }
+    .owner-property-remove { padding: 4px 7px; border: 1px solid #efd6cf; border-radius: 6px; background: #fff8f6; color: #a74f3b; font-size: 9px; font-weight: 600; cursor: pointer; }
+    .owner-properties-add { justify-self: start; }
+    .registry-delete-button { padding: 6px 9px; border: 1px solid #efd6cf; border-radius: 7px; background: #fff8f6; color: #a74f3b; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .registry-delete-button:hover { background: #ffece7; }
+    .registry-delete-button:disabled { opacity: .6; cursor: wait; }
     .registry-empty { padding: 28px 12px !important; color: #8b9990 !important; text-align: center; }
     .completed-sales-list { padding: 4px 18px 10px; }
     .completed-sale-row { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(110px,.8fr) minmax(110px,.8fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #f0f2ee; }
@@ -194,6 +202,7 @@
     .calendar-day-number { font-size: 10px; font-weight: 600; }
     .calendar-day-count { color: #47714c; font-size: 8px; font-weight: 600; }
     .agenda-day { padding: 15px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); }
+    .agenda-day-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .agenda-day h2 { margin: 0; font: 700 14px Manrope,sans-serif; text-transform: capitalize; }
     .agenda-day-subtitle { margin: 4px 0 13px; color: var(--muted); font-size: 10px; }
     .agenda-events { display: grid; gap: 8px; }
@@ -201,8 +210,13 @@
     .agenda-event-time { color: #47714c; font-size: 10px; font-weight: 700; }
     .agenda-event-name { overflow: hidden; color: #294b3e; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .agenda-event-action { margin-top: 4px; color: #697a70; font-size: 9px; line-height: 1.4; }
-    .agenda-event-open { margin-top: 7px; padding: 0; border: 0; background: none; color: #1b5c4a; font-size: 9px; font-weight: 700; cursor: pointer; }
+    .agenda-event-contact { margin-top: 4px; color: #829188; font-size: 9px; line-height: 1.4; overflow-wrap: anywhere; }
+    .agenda-event-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 7px; }
+    .agenda-event-open, .agenda-event-edit, .agenda-event-delete { padding: 0; border: 0; background: none; color: #1b5c4a; font-size: 9px; font-weight: 700; cursor: pointer; }
+    .agenda-event-delete { color: #a74f3b; }
     .agenda-empty { padding: 14px 0; color: #8b9990; font-size: 10px; line-height: 1.5; }
+    .appointment-client-info { padding: 9px 10px; border: 1px solid #e8eee8; border-radius: 7px; background: #fafcf9; color: #64796f; font-size: 10px; line-height: 1.5; }
+    .owner-delete-button { min-height: 27px; margin-top: 6px; padding: 0 8px; font-size: 9px; }
     .pipeline-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
     .table-actions { display: flex; align-items: center; gap: 8px; }
     .search-wrap { position: relative; }
@@ -471,7 +485,7 @@
         <section id="leads-view" class="leads-view">
           <div class="page-heading"><div><div class="eyebrow">Cadastro e consulta</div><h1>Leads cadastradas</h1><p class="heading-note">Contatos registrados e organizados em um só lugar.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="leads-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-registry"><i data-lucide="plus"></i>Novo lead</button></div></div>
           <div class="registry-toolbar"><div class="registry-filters"><label class="search-wrap registry-search"><i data-lucide="search"></i><input id="registry-search" class="search-input" type="search" placeholder="Buscar nome, telefone, e-mail ou imóvel..." aria-label="Buscar leads cadastradas"></label><select id="registry-stage-filter" class="registry-filter-select" aria-label="Filtrar por etapa"><option value="">Todas as etapas</option></select><select id="registry-agent-filter" class="registry-filter-select" aria-label="Filtrar por corretor"><option value="">Todos os corretores</option></select><button class="icon-button" id="registry-clear-filters" type="button" title="Limpar filtros" aria-label="Limpar filtros"><i data-lucide="list-filter"></i></button></div><span id="registry-count" class="registry-count"></span></div>
-          <div class="lead-table-scroll"><table class="lead-registry-table"><thead><tr><th>Lead / contato</th><th>Imóvel</th><th>Etapa</th><th>Corretor</th><th>Valor</th><th>Próxima ação</th></tr></thead><tbody id="lead-registry-body"></tbody></table></div>
+          <div class="lead-table-scroll"><table class="lead-registry-table"><thead><tr><th>Lead / contato</th><th>Imóvel</th><th>Etapa</th><th>Corretor</th><th>Valor</th><th>Próxima ação</th><th>Ações</th></tr></thead><tbody id="lead-registry-body"></tbody></table></div>
         </section>
         <section id="owners-view" class="owners-view">
           <div class="page-heading"><div><div class="eyebrow">Cadastro e consulta</div><h1>Proprietários</h1><p class="heading-note">Imóveis e titulares cadastrados no CRM.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="owners-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-owner-registry"><i data-lucide="plus"></i>Novo proprietário</button></div></div>
@@ -479,8 +493,8 @@
           <div class="lead-table-scroll"><table class="lead-registry-table"><thead><tr><th>Proprietário</th><th>Imóvel</th><th>Telefone</th><th>E-mail</th><th>Valor</th><th>Status</th></tr></thead><tbody id="owner-registry-body"></tbody></table></div>
         </section>
         <section id="calendar-view" class="calendar-view">
-          <div class="page-heading"><div><div class="eyebrow">Acompanhamento</div><h1>Agenda</h1><p class="heading-note">Próximas ações e lembretes por cliente.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="calendar-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-calendar"><i data-lucide="plus"></i>Novo lead</button></div></div>
-          <div class="agenda-layout"><section class="calendar-panel" aria-label="Calendário de ações"><div class="calendar-toolbar"><h2 id="calendar-month-label"></h2><div class="calendar-controls"><button type="button" class="secondary-button" id="calendar-today">Hoje</button><button type="button" class="icon-button" id="calendar-prev" aria-label="Mês anterior" title="Mês anterior"><i data-lucide="chevron-left"></i></button><button type="button" class="icon-button" id="calendar-next" aria-label="Próximo mês" title="Próximo mês"><i data-lucide="chevron-right"></i></button></div></div><div class="calendar-weekdays"><span class="calendar-weekday">Dom</span><span class="calendar-weekday">Seg</span><span class="calendar-weekday">Ter</span><span class="calendar-weekday">Qua</span><span class="calendar-weekday">Qui</span><span class="calendar-weekday">Sex</span><span class="calendar-weekday">Sáb</span></div><div id="calendar-grid" class="calendar-grid"></div></section><section class="agenda-day"><h2 id="agenda-day-title"></h2><p id="agenda-day-subtitle" class="agenda-day-subtitle"></p><div id="agenda-events" class="agenda-events"></div></section></div>
+          <div class="page-heading"><div><div class="eyebrow">Acompanhamento</div><h1>Agenda</h1><p class="heading-note">Selecione uma data e agende um atendimento vinculado a um cliente.</p></div><div class="heading-actions"><button class="secondary-button print-report-button" type="button" data-print-target="calendar-view"><i data-lucide="printer"></i>Imprimir</button><button class="primary-button" id="new-lead-calendar"><i data-lucide="plus"></i>Novo lead</button></div></div>
+          <div class="agenda-layout"><section class="calendar-panel" aria-label="Calendário de ações"><div class="calendar-toolbar"><h2 id="calendar-month-label"></h2><div class="calendar-controls"><button type="button" class="secondary-button" id="calendar-today">Hoje</button><button type="button" class="icon-button" id="calendar-prev" aria-label="Mês anterior" title="Mês anterior"><i data-lucide="chevron-left"></i></button><button type="button" class="icon-button" id="calendar-next" aria-label="Próximo mês" title="Próximo mês"><i data-lucide="chevron-right"></i></button></div></div><div class="calendar-weekdays"><span class="calendar-weekday">Dom</span><span class="calendar-weekday">Seg</span><span class="calendar-weekday">Ter</span><span class="calendar-weekday">Qua</span><span class="calendar-weekday">Qui</span><span class="calendar-weekday">Sex</span><span class="calendar-weekday">Sáb</span></div><div id="calendar-grid" class="calendar-grid"></div></section><section class="agenda-day"><div class="agenda-day-heading"><div><h2 id="agenda-day-title"></h2><p id="agenda-day-subtitle" class="agenda-day-subtitle"></p></div><button type="button" class="secondary-button" id="new-appointment">Agendar cliente</button></div><div id="agenda-events" class="agenda-events"></div></section></div>
         </section>
       </div>
     </main>
@@ -489,9 +503,10 @@
   <div id="lead-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-head"><div><h2 id="modal-title">Adicionar lead</h2><p>Registre um novo contato no pipeline.</p></div><button class="modal-close" id="modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header>
     <form id="lead-form" class="modal-form"><div class="form-grid"><div class="field"><label for="lead-name-input">Nome completo *</label><input id="lead-name-input" name="name" required minlength="3" pattern=".*\s+.*" autocomplete="name" placeholder="Ex.: Ana Oliveira" title="Informe nome e sobrenome."></div><div class="field"><label for="lead-phone-input">Telefone *</label><input id="lead-phone-input" name="phone" type="tel" autocomplete="tel" required placeholder="(11) 99999-9999" title="Informe um telefone com 8 a 15 dígitos."></div><div class="field"><label for="lead-email-input">E-mail</label><input id="lead-email-input" name="email" type="email" placeholder="ana@email.com"></div><div class="field"><label for="lead-stage-input">Etapa</label><select id="lead-stage-input" name="stage"></select></div><div class="field"><label for="lead-property-input">Imóvel de interesse</label><input id="lead-property-input" name="property" placeholder="Ex.: Apartamento no Jardins"></div><div class="field"><label for="lead-value-input">Valor estimado (R$)</label><input id="lead-value-input" name="value" type="number" min="0" step="1000" placeholder="850000"></div><div class="field"><label for="lead-agent-input">Corretor responsável</label><select id="lead-agent-input" name="agent"></select></div><div class="field"><label for="lead-priority-input">Prioridade</label><select id="lead-priority-input" name="priority"><option value="Alta">Alta</option><option value="Média" selected>Média</option><option value="Normal">Normal</option></select></div><div class="field full"><label for="lead-action-input">Próxima ação</label><input id="lead-action-input" name="nextAction" placeholder="Ex.: Retornar ligação amanhã"></div><div class="field full"><label for="lead-action-at-input">Data e hora da próxima ação</label><input id="lead-action-at-input" name="nextActionAt" type="datetime-local"></div></div><div class="modal-actions"><button type="button" class="secondary-button" id="modal-cancel">Cancelar</button><button type="submit" class="primary-button"><i data-lucide="user-round-plus"></i>Salvar lead</button></div></form>
   </section></div>
+  <div id="appointment-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="appointment-modal-title"><header class="modal-head"><div><h2 id="appointment-modal-title">Novo agendamento</h2><p>Vincule o atendimento a um cliente cadastrado.</p></div><button class="modal-close" id="appointment-modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="appointment-form" class="modal-form"><div class="form-grid"><div class="field full"><label for="appointment-lead">Cliente *</label><select id="appointment-lead" required></select></div><div class="field full"><div id="appointment-client-info" class="appointment-client-info" aria-live="polite"></div></div><div class="field full"><label for="appointment-starts-at">Data e hora *</label><input id="appointment-starts-at" type="datetime-local" required></div><div class="field full"><label for="appointment-details">Informações do agendamento</label><textarea id="appointment-details" maxlength="1000" placeholder="Ex.: visita ao imóvel, endereço de encontro, pontos para conversar e observações para o atendimento."></textarea></div></div><div class="modal-actions"><button type="button" class="secondary-button" id="appointment-cancel">Cancelar</button><button type="submit" id="appointment-submit" class="primary-button">Salvar agendamento</button></div></form></section></div>
   <div id="notes-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="notes-title"><header class="modal-head"><div><h2 id="notes-title">Anotações e lembrete</h2><p id="notes-lead-name"></p></div><button class="modal-close" id="notes-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="notes-form" class="modal-form"><div class="field"><label for="lead-next-action">Próxima ação</label><input id="lead-next-action" type="text" maxlength="200" placeholder="Ex.: Retornar ligação"></div><div class="field"><label for="lead-next-action-at">Data e hora do lembrete</label><input id="lead-next-action-at" type="datetime-local"></div><div class="field"><label for="lead-notes">Informações do cliente</label><textarea id="lead-notes" maxlength="5000" placeholder="Preferências, histórico de conversas, necessidades e próximos detalhes importantes..."></textarea><span class="field-hint"><span id="notes-length">0</span>/5000 caracteres</span></div><div class="modal-actions"><button type="button" class="secondary-button" id="notes-cancel">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div></form></section></div>
   <div id="account-delete-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="account-delete-title"><header class="modal-head"><div><h2 id="account-delete-title">Desativar minha conta</h2><p>Você perderá o acesso. O cadastro e os dados existentes serão preservados.</p></div><button class="modal-close" id="account-delete-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="account-delete-form" class="modal-form"><div class="field"><label for="account-delete-password">Confirme sua senha atual</label><input id="account-delete-password" name="password" type="password" autocomplete="current-password" required></div><div id="account-delete-error" class="account-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary-button" id="account-delete-cancel">Cancelar</button><button type="submit" id="account-delete-submit" class="primary-button danger-button">Desativar conta</button></div></form></section></div>
-  <div id="owner-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title"><header class="modal-head"><div><h2 id="owner-modal-title">Adicionar proprietário</h2><p>Cadastre o titular do imóvel e mantenha o histórico em dia.</p></div><button class="modal-close" id="owner-modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="owner-form" class="modal-form"><div class="form-grid"><div class="field"><label for="owner-name-input">Nome completo *</label><input id="owner-name-input" name="name" required minlength="3" pattern=".*\s+.*" autocomplete="name" placeholder="Ex.: Carlos Almeida" title="Informe nome e sobrenome."></div><div class="field"><label for="owner-phone-input">Telefone *</label><input id="owner-phone-input" name="phone" type="tel" autocomplete="tel" required placeholder="(11) 99999-9999" title="Informe um telefone com 8 a 15 dígitos."></div><div class="field"><label for="owner-email-input">E-mail</label><input id="owner-email-input" name="email" type="email" placeholder="carlos@email.com"></div><div class="field"><label for="owner-status-input">Status</label><select id="owner-status-input" name="status"><option value="Disponível">Disponível</option><option value="Reservado">Reservado</option><option value="Em negociação">Em negociação</option><option value="Vendido">Vendido</option></select></div><div class="field"><label for="owner-property-input">Imóvel *</label><input id="owner-property-input" name="property" required minlength="3" placeholder="Ex.: Apartamento no Jardim Primavera" title="Informe o imóvel do proprietário."></div><div class="field"><label for="owner-value-input">Valor do imóvel (R$)</label><input id="owner-value-input" name="value" type="number" min="0" step="1000" placeholder="850000"></div><div class="field full"><label for="owner-address-input">Endereço</label><input id="owner-address-input" name="address" placeholder="Ex.: Rua das Palmeiras, 123"></div><div class="field"><label for="owner-city-input">Cidade</label><input id="owner-city-input" name="city" placeholder="Ex.: São Paulo"></div><div class="field full"><label for="owner-notes-input">Observações</label><textarea id="owner-notes-input" name="notes" maxlength="5000" placeholder="Informações relevantes sobre o imóvel, disponibilidade e preferências do proprietário..."></textarea></div></div><div class="owner-requirements" aria-live="polite"><div class="owner-requirement" data-owner-req="name">Nome completo informado</div><div class="owner-requirement" data-owner-req="phone">Telefone válido</div><div class="owner-requirement" data-owner-req="property">Imóvel informado</div></div><div class="modal-actions"><button type="button" class="secondary-button" id="owner-cancel">Cancelar</button><button type="submit" id="owner-submit-button" class="primary-button" disabled><i data-lucide="building-2"></i>Salvar proprietário</button></div></form></section></div>
+  <div id="owner-modal" class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title"><header class="modal-head"><div><h2 id="owner-modal-title">Adicionar proprietário</h2><p>Cadastre o titular e um ou mais imóveis.</p></div><button class="modal-close" id="owner-modal-close" aria-label="Fechar"><i data-lucide="x" style="width:16px;height:16px"></i></button></header><form id="owner-form" class="modal-form"><div class="form-grid"><div class="field"><label for="owner-name-input">Nome completo *</label><input id="owner-name-input" name="name" required minlength="3" pattern=".*\s+.*" autocomplete="name" placeholder="Ex.: Carlos Almeida" title="Informe nome e sobrenome."></div><div class="field"><label for="owner-phone-input">Telefone *</label><input id="owner-phone-input" name="phone" type="tel" autocomplete="tel" required placeholder="(11) 99999-9999" title="Informe um telefone com 8 a 15 dígitos."></div><div class="field full"><label for="owner-email-input">E-mail</label><input id="owner-email-input" name="email" type="email" placeholder="carlos@email.com"></div><div class="field full"><div class="owner-property-heading"><strong>Imóveis *</strong><button type="button" class="secondary-button owner-properties-add" id="owner-add-property">Adicionar imóvel</button></div><div class="owner-properties" id="owner-properties-list"></div></div><div class="field full"><label for="owner-notes-input">Observações do proprietário</label><textarea id="owner-notes-input" name="notes" maxlength="5000" placeholder="Informações relevantes sobre o proprietário..."></textarea></div></div><template id="owner-property-template"><div class="owner-property-card" data-owner-property><div class="owner-property-heading"><strong>Imóvel</strong><button type="button" class="owner-property-remove" data-remove-owner-property>Remover</button></div><div class="form-grid"><div class="field full"><label>Descrição do imóvel *</label><input data-property-field="property" required minlength="3" placeholder="Ex.: Apartamento no Jardim Primavera"></div><div class="field"><label>Valor do imóvel (R$)</label><input data-property-field="value" type="number" min="0" step="1000" placeholder="850000"></div><div class="field"><label>Status</label><select data-property-field="status"><option value="Disponível">Disponível</option><option value="Indisponível">Indisponível</option></select></div><div class="field full"><label>Endereço</label><input data-property-field="address" placeholder="Ex.: Rua das Palmeiras, 123"></div><div class="field full"><label>Cidade</label><input data-property-field="city" placeholder="Ex.: São Paulo"></div></div></div></template><div class="owner-requirements" aria-live="polite"><div class="owner-requirement" data-owner-req="name">Nome completo informado</div><div class="owner-requirement" data-owner-req="phone">Telefone válido</div><div class="owner-requirement" data-owner-req="property">Ao menos um imóvel informado</div></div><div class="modal-actions"><button type="button" class="secondary-button" id="owner-cancel">Cancelar</button><button type="submit" id="owner-submit-button" class="primary-button" disabled><i data-lucide="building-2"></i>Salvar proprietário</button></div></form></section></div>
   <div id="toast" class="toast"><i data-lucide="circle-check" style="width:15px;height:15px"></i><span id="toast-message">Lead salvo.</span></div>
   <script>
     const stages = ["Lead", "Atendimento", "Agendamento", "Visita", "Proposta", "Venda concretizada", "Venda perdida"];
@@ -512,6 +527,8 @@
       { id: "l12", name: "Felipe Azevedo", phone: "(11) 98107-9346", email: "felipe.a@email.com", property: "Apto. 2 quartos · Campo Belo", value: 820000, stage: "Lead", agent: "Pedro Nunes", priority: "Normal", nextAction: "Qualificar interesse", source: "Instagram", updated: "04 out, 17:05" }
     ];
     let leads = [];
+    let appointments = [];
+    let editingAppointmentId = "";
     let activeStage = "Lead";
     let activeView = "dashboard";
     let editingNotesLeadId = "";
@@ -700,13 +717,17 @@
       return reminderDate >= new Date(now.getTime() - 60 * 60 * 1000) ? reminderDate : null;
     }
     function calendarReminders() {
-      return leads
+      const reminders = leads
         .map(lead => {
           const date = actionReminderDate(lead);
           if (!date) return null;
-          return { lead, date, dateKey: localDateKey(date) };
+          return { kind: "reminder", lead, date, dateKey: localDateKey(date) };
         })
         .filter(Boolean)
+        .concat(appointments.map(appointment => {
+          const date = new Date(appointment.startsAt);
+          return { kind: "appointment", appointment, lead: leads.find(lead => lead.id === appointment.leadId), date, dateKey: localDateKey(date) };
+        }).filter(item => item.lead && !Number.isNaN(item.date.getTime())))
         .sort((first, second) => first.date - second.date);
     }
     function renderCalendar() {
@@ -730,8 +751,17 @@
       const selectedReminders = reminders.filter(item => item.dateKey === selectedCalendarDate);
       document.getElementById("agenda-day-subtitle").textContent = `${selectedReminders.length} ${selectedReminders.length === 1 ? "ação agendada" : "ações agendadas"}`;
       document.getElementById("agenda-events").innerHTML = selectedReminders.length
-        ? selectedReminders.map(({ lead, date }) => `<article class="agenda-event"><time class="agenda-event-time">${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time><div><div class="agenda-event-name">${safe(lead.name)}</div><div class="agenda-event-action">${safe(lead.nextAction || "Lembrete do cliente")}</div><button type="button" class="agenda-event-open" data-calendar-lead="${safe(lead.id)}">Abrir lead</button></div></article>`).join("")
+        ? selectedReminders.map(item => {
+          const { lead, date } = item;
+          if (item.kind === "appointment") {
+            const appointment = item.appointment;
+            const contact = [lead.phone, lead.email, lead.property].filter(Boolean).join(" · ");
+            return `<article class="agenda-event"><time class="agenda-event-time">${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time><div><div class="agenda-event-name">${safe(lead.name)}</div><div class="agenda-event-action">${safe(appointment.details || "Atendimento agendado")}</div><div class="agenda-event-contact">${safe(contact || "Sem contato ou imóvel informado")}</div><div class="agenda-event-actions"><button type="button" class="agenda-event-open" data-calendar-lead="${safe(lead.id)}">Abrir cliente</button><button type="button" class="agenda-event-edit" data-edit-appointment="${safe(appointment.id)}">Editar</button><button type="button" class="agenda-event-delete" data-delete-appointment="${safe(appointment.id)}">Excluir</button></div></div></article>`;
+          }
+          return `<article class="agenda-event"><time class="agenda-event-time">${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time><div><div class="agenda-event-name">${safe(lead.name)}</div><div class="agenda-event-action">${safe(lead.nextAction || "Lembrete do cliente")}</div><div class="agenda-event-contact">${safe([lead.phone, lead.email].filter(Boolean).join(" · "))}</div><button type="button" class="agenda-event-open" data-calendar-lead="${safe(lead.id)}">Abrir lead</button></div></article>`;
+        }).join("")
         : `<p class="agenda-empty">Nenhuma ação agendada para este dia.</p>`;
+      if (window.lucide) lucide.createIcons();
     }
     function initials(name) { return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase(); }
     function currency(value) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Number(value) || 0); }
@@ -767,8 +797,8 @@
         ? `${leads.length} ${leads.length === 1 ? "lead" : "leads"}`
         : `${filteredLeads.length} de ${leads.length} leads`;
       document.getElementById("lead-registry-body").innerHTML = filteredLeads.length
-        ? filteredLeads.map(lead => `<tr><td><div class="registry-lead-name">${safe(lead.name)}</div><div class="registry-lead-contact">${safe(lead.phone || "Sem telefone")}${lead.email ? ` · ${safe(lead.email)}` : ""}</div></td><td>${safe(lead.property || "Não informado")}</td><td><span class="registry-stage">${safe(lead.stage)}</span></td><td>${safe(lead.agent || "Sem responsável")}</td><td class="registry-value">${currency(lead.value)}</td><td>${safe(lead.nextAction || "Sem próxima ação")}</td></tr>`).join("")
-        : `<tr><td class="registry-empty" colspan="6">${leads.length ? "Nenhuma lead corresponde aos filtros." : "Nenhuma lead cadastrada."}</td></tr>`;
+        ? filteredLeads.map(lead => `<tr><td><div class="registry-lead-name">${safe(lead.name)}</div><div class="registry-lead-contact">${safe(lead.phone || "Sem telefone")}${lead.email ? ` · ${safe(lead.email)}` : ""}</div></td><td>${safe(lead.property || "Não informado")}</td><td><span class="registry-stage">${safe(lead.stage)}</span></td><td>${safe(lead.agent || "Sem responsável")}</td><td class="registry-value">${currency(lead.value)}</td><td>${safe(lead.nextAction || "Sem próxima ação")}</td><td><button class="registry-delete-button" type="button" data-delete-lead="${safe(lead.id)}" aria-label="Excluir lead ${safe(lead.name)}">Excluir</button></td></tr>`).join("")
+        : `<tr><td class="registry-empty" colspan="7">${leads.length ? "Nenhuma lead corresponde aos filtros." : "Nenhuma lead cadastrada."}</td></tr>`;
       if (window.lucide) lucide.createIcons();
     }
     function dashboardRangeStart() {
@@ -888,10 +918,15 @@
       stageChart = new Chart(document.getElementById("stage-chart"), { type: "doughnut", data: { labels: stages, datasets: [{ data: stages.map(stage => periodLeads.filter(lead => lead.stage === stage).length), backgroundColor: stageColors, borderColor: "#fff", borderWidth: 3, hoverOffset: 4 }] }, options: { ...baseOptions, cutout: "68%", plugins: { ...baseOptions.plugins, legend: { ...baseOptions.plugins.legend, position: "right", labels: { ...baseOptions.plugins.legend.labels, padding: 12 } } } } });
     }
     let owners = [];
+    function ownerProperties(owner) {
+      if (Array.isArray(owner.properties) && owner.properties.length) return owner.properties;
+      return [{ property: owner.property || "", address: owner.address || "", city: owner.city || "", value: owner.value || 0, status: owner.status || "Disponível" }];
+    }
     function renderOwnerRegistry() {
       const query = (document.getElementById("owner-search")?.value || "").trim().toLocaleLowerCase("pt-BR");
       const filteredOwners = owners.filter(owner => {
-        const haystack = [owner.name, owner.phone, owner.email, owner.property, owner.address, owner.city, owner.status].join(" ").toLocaleLowerCase("pt-BR");
+        const propertyDetails = ownerProperties(owner).flatMap(property => [property.property, property.address, property.city, property.status]);
+        const haystack = [owner.name, owner.phone, owner.email, ...propertyDetails].join(" ").toLocaleLowerCase("pt-BR");
         return !query || haystack.includes(query);
       });
       const countText = filteredOwners.length === owners.length
@@ -900,7 +935,7 @@
       document.getElementById("owner-count").textContent = countText;
       document.getElementById("nav-owner-count").textContent = owners.length;
       document.getElementById("owner-registry-body").innerHTML = filteredOwners.length
-        ? filteredOwners.map(owner => `<tr><td><div class="registry-lead-name">${safe(owner.name)}</div><div class="registry-lead-contact">${safe(owner.phone || "Sem telefone")}</div></td><td>${safe(owner.property || "Não informado")}</td><td>${safe(owner.phone || "Sem telefone")}</td><td>${safe(owner.email || "Sem e-mail")}</td><td class="registry-value">${currency(owner.value)}</td><td><span class="registry-stage">${safe(owner.status || "Disponível")}</span></td></tr>`).join("")
+        ? filteredOwners.flatMap((owner) => ownerProperties(owner).map((property, index) => `<tr><td><div class="registry-lead-name">${safe(owner.name)}</div><div class="registry-lead-contact">${safe(owner.phone || "Sem telefone")}</div>${index === 0 ? `<button type="button" class="secondary-button danger-button owner-delete-button" data-delete-owner="${safe(owner.id)}" aria-label="Excluir proprietário ${safe(owner.name)}">Excluir proprietário</button>` : ""}</td><td><div>${safe(property.property || "Não informado")}</div><div class="registry-lead-contact">${safe([property.address, property.city].filter(Boolean).join(" · "))}</div></td><td>${safe(owner.phone || "Sem telefone")}</td><td>${safe(owner.email || "Sem e-mail")}</td><td class="registry-value">${currency(property.value)}</td><td><span class="registry-stage">${safe(property.status || "Disponível")}</span></td></tr>`)).join(""))
         : `<tr><td class="registry-empty" colspan="6">${owners.length ? "Nenhum proprietário corresponde à busca." : "Nenhum proprietário cadastrado."}</td></tr>`;
       if (window.lucide) lucide.createIcons();
     }
@@ -921,26 +956,69 @@
     }
     function openModal() { document.getElementById("lead-stage-input").value = activeStage; document.getElementById("lead-modal").classList.add("open"); document.getElementById("lead-name-input").focus(); }
     function closeModal() { document.getElementById("lead-modal").classList.remove("open"); }
+    function updateAppointmentClientInfo() {
+      const lead = leads.find(item => item.id === document.getElementById("appointment-lead").value);
+      const info = document.getElementById("appointment-client-info");
+      info.textContent = lead
+        ? [lead.phone, lead.email, lead.property, lead.agent ? `Corretor: ${lead.agent}` : ""].filter(Boolean).join(" · ")
+        : leads.length ? "Selecione um cliente para ver as informações de contato." : "Cadastre uma lead antes de criar um agendamento.";
+    }
+    function openAppointmentModal(appointmentId = "") {
+      editingAppointmentId = appointmentId;
+      const appointment = appointments.find(item => item.id === appointmentId);
+      const leadSelect = document.getElementById("appointment-lead");
+      leadSelect.innerHTML = `<option value="">Selecione um cliente</option>${leads.map(lead => `<option value="${safe(lead.id)}">${safe(lead.name)}${lead.phone ? ` — ${safe(lead.phone)}` : ""}</option>`).join("")}`;
+      leadSelect.disabled = !leads.length;
+      leadSelect.value = appointment?.leadId || "";
+      document.getElementById("appointment-modal-title").textContent = appointment ? "Editar agendamento" : "Novo agendamento";
+      document.getElementById("appointment-submit").textContent = appointment ? "Salvar alterações" : "Salvar agendamento";
+      document.getElementById("appointment-starts-at").value = appointment?.startsAt || `${selectedCalendarDate}T09:00`;
+      document.getElementById("appointment-details").value = appointment?.details || "";
+      document.getElementById("appointment-submit").disabled = !leads.length;
+      updateAppointmentClientInfo();
+      document.getElementById("appointment-modal").classList.add("open");
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeAppointmentModal() {
+      document.getElementById("appointment-modal").classList.remove("open");
+      document.getElementById("appointment-form").reset();
+      editingAppointmentId = "";
+    }
+    async function refreshAppointments() {
+      appointments = (await apiRequest("/api/appointments")).appointments;
+      renderCalendar();
+    }
     function updateOwnerRequirements() {
       const form = document.getElementById("owner-form");
       const name = (form.querySelector("#owner-name-input").value || "").trim();
       const phone = (form.querySelector("#owner-phone-input").value || "").replace(/\D/g, "");
-      const property = (form.querySelector("#owner-property-input").value || "").trim();
+      const propertyCards = Array.from(form.querySelectorAll("[data-owner-property]"));
+      const propertiesAreValid = propertyCards.length > 0 && propertyCards.every(card => (card.querySelector('[data-property-field="property"]').value || "").trim().length >= 3);
       const checks = {
         name: name.split(/\s+/).filter(Boolean).length >= 2,
         phone: phone.length >= 8 && phone.length <= 15,
-        property: property.length >= 3
+        property: propertiesAreValid
       };
       form.querySelectorAll("[data-owner-req]").forEach(item => {
         const key = item.dataset.ownerReq;
         item.classList.toggle("valid", Boolean(checks[key]));
       });
+      form.querySelectorAll("[data-remove-owner-property]").forEach(button => { button.disabled = propertyCards.length === 1; });
       const submitButton = document.getElementById("owner-submit-button");
       submitButton.disabled = !Object.values(checks).every(Boolean);
-      submitButton.title = submitButton.disabled ? "Preencha nome, telefone e imóvel para salvar" : "Cadastro pronto para envio";
+      submitButton.title = submitButton.disabled ? "Preencha nome, telefone e ao menos um imóvel válido para salvar" : "Cadastro pronto para envio";
     }
-    function openOwnerModal() { const form = document.getElementById("owner-form"); form.reset(); updateOwnerRequirements(); document.getElementById("owner-modal").classList.add("open"); document.getElementById("owner-name-input").focus(); }
-    function closeOwnerModal() { document.getElementById("owner-modal").classList.remove("open"); document.getElementById("owner-form").reset(); updateOwnerRequirements(); }
+    function addOwnerProperty() {
+      const template = document.getElementById("owner-property-template");
+      document.getElementById("owner-properties-list").append(template.content.cloneNode(true));
+      updateOwnerRequirements();
+    }
+    function resetOwnerProperties() {
+      document.getElementById("owner-properties-list").replaceChildren();
+      addOwnerProperty();
+    }
+    function openOwnerModal() { const form = document.getElementById("owner-form"); form.reset(); resetOwnerProperties(); updateOwnerRequirements(); document.getElementById("owner-modal").classList.add("open"); document.getElementById("owner-name-input").focus(); }
+    function closeOwnerModal() { document.getElementById("owner-modal").classList.remove("open"); document.getElementById("owner-form").reset(); resetOwnerProperties(); updateOwnerRequirements(); }
     function openNotesModal(leadId) {
       const lead = leads.find(item => item.id === leadId);
       if (!lead) return;
@@ -964,7 +1042,6 @@
         await apiRequest(`/api/leads/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ stage }) });
         leads = (await apiRequest("/api/leads")).leads;
         refresh();
-        switchView("dashboard");
         notify(`${lead.name} movido para ${stage.toLocaleLowerCase("pt-BR")}.`);
       } catch (error) { notify(error.message); }
     }
@@ -1064,6 +1141,7 @@
             .catch(() => {});
         }, 30_000);
         leads = (await apiRequest("/api/leads")).leads;
+        appointments = (await apiRequest("/api/appointments")).appointments;
         owners = (await apiRequest("/api/owners")).owners;
         if (!leads.length && user.role === "admin") {
           const result = await apiRequest("/api/leads/seed", { method: "POST", body: JSON.stringify({ leads: seedLeads }) });
@@ -1111,6 +1189,22 @@
     document.getElementById("lead-search").addEventListener("input", renderBoard);
     document.getElementById("clear-search").addEventListener("click", () => { document.getElementById("lead-search").value = ""; renderBoard(); });
     document.getElementById("registry-search").addEventListener("input", renderLeadRegistry);
+    document.getElementById("lead-registry-body").addEventListener("click", async event => {
+      const button = event.target.closest("[data-delete-lead]");
+      if (!button) return;
+      const lead = leads.find(item => item.id === button.dataset.deleteLead);
+      if (!lead || !window.confirm(`Excluir permanentemente a lead ${lead.name}? Os documentos anexados também serão excluídos. Essa ação não pode ser desfeita.`)) return;
+      button.disabled = true;
+      try {
+        await apiRequest(`/api/leads/${encodeURIComponent(lead.id)}`, { method: "DELETE" });
+        leads = (await apiRequest("/api/leads")).leads;
+        refresh();
+        notify("Lead excluída com sucesso.");
+      } catch (error) {
+        button.disabled = false;
+        notify(error.message);
+      }
+    });
     document.getElementById("registry-stage-filter").addEventListener("change", renderLeadRegistry);
     document.getElementById("registry-agent-filter").addEventListener("change", renderLeadRegistry);
     document.getElementById("registry-clear-filters").addEventListener("click", () => {
@@ -1125,7 +1219,33 @@
     document.getElementById("new-lead-registry").addEventListener("click", () => { activeStage = "Lead"; openModal(); });
     document.getElementById("new-owner-registry").addEventListener("click", openOwnerModal);
     document.getElementById("owner-search").addEventListener("input", renderOwnerRegistry);
+    document.getElementById("owner-registry-body").addEventListener("click", async event => {
+      const button = event.target.closest("[data-delete-owner]");
+      if (!button) return;
+      const owner = owners.find(item => item.id === button.dataset.deleteOwner);
+      if (!owner || !window.confirm(`Excluir o cadastro de ${owner.name} e todos os seus imóveis? Esta ação não pode ser desfeita.`)) return;
+      button.disabled = true;
+      try {
+        await apiRequest(`/api/owners/${encodeURIComponent(owner.id)}`, { method: "DELETE" });
+        owners = (await apiRequest("/api/owners")).owners;
+        refresh();
+        notify("Proprietário excluído com sucesso.");
+      } catch (error) {
+        button.disabled = false;
+        notify(error.message);
+      }
+    });
     document.getElementById("owner-form").addEventListener("input", updateOwnerRequirements);
+    document.getElementById("owner-add-property").addEventListener("click", () => {
+      addOwnerProperty();
+      document.querySelector('#owner-properties-list [data-owner-property]:last-child [data-property-field="property"]').focus();
+    });
+    document.getElementById("owner-properties-list").addEventListener("click", event => {
+      const button = event.target.closest("[data-remove-owner-property]");
+      if (!button || document.querySelectorAll("#owner-properties-list [data-owner-property]").length <= 1) return;
+      button.closest("[data-owner-property]").remove();
+      updateOwnerRequirements();
+    });
     document.getElementById("owner-form").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -1136,7 +1256,13 @@
         return;
       }
       const owner = Object.fromEntries(new FormData(form).entries());
-      owner.value = Number(owner.value) || 0;
+      owner.properties = Array.from(form.querySelectorAll("[data-owner-property]"), card => ({
+        property: card.querySelector('[data-property-field="property"]').value.trim(),
+        value: Number(card.querySelector('[data-property-field="value"]').value) || 0,
+        status: card.querySelector('[data-property-field="status"]').value,
+        address: card.querySelector('[data-property-field="address"]').value.trim(),
+        city: card.querySelector('[data-property-field="city"]').value.trim()
+      }));
       try {
         await apiRequest("/api/owners", { method: "POST", body: JSON.stringify(owner) });
         owners = (await apiRequest("/api/owners")).owners;
@@ -1206,7 +1332,39 @@
         notify("Anotações salvas.");
       } catch (error) { notify(error.message); }
     });
-    document.addEventListener("keydown", event => { if (event.key === "Escape") { closeModal(); closeOwnerModal(); closeNotesModal(); closeAccountDeleteModal(); } });
+    document.getElementById("appointment-modal-close").addEventListener("click", closeAppointmentModal);
+    document.getElementById("appointment-cancel").addEventListener("click", closeAppointmentModal);
+    document.getElementById("appointment-modal").addEventListener("click", event => { if (event.target.id === "appointment-modal") closeAppointmentModal(); });
+    document.getElementById("appointment-lead").addEventListener("change", updateAppointmentClientInfo);
+    document.getElementById("appointment-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const submit = document.getElementById("appointment-submit");
+      submit.disabled = true;
+      const payload = {
+        leadId: document.getElementById("appointment-lead").value,
+        startsAt: document.getElementById("appointment-starts-at").value,
+        details: document.getElementById("appointment-details").value
+      };
+      const isEditing = Boolean(editingAppointmentId);
+      try {
+        const path = editingAppointmentId ? `/api/appointments/${encodeURIComponent(editingAppointmentId)}` : "/api/appointments";
+        await apiRequest(path, { method: editingAppointmentId ? "PATCH" : "POST", body: JSON.stringify(payload) });
+      } catch (error) {
+        submit.disabled = false;
+        notify(error.message);
+        return;
+      }
+      selectedCalendarDate = payload.startsAt.slice(0, 10);
+      calendarMonth = dateFromKey(selectedCalendarDate);
+      closeAppointmentModal();
+      try {
+        await refreshAppointments();
+        notify(isEditing ? "Agendamento atualizado." : "Agendamento criado.");
+      } catch (error) {
+        notify(`Agendamento salvo, mas a agenda não foi atualizada: ${error.message}`);
+      }
+    });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") { closeModal(); closeOwnerModal(); closeNotesModal(); closeAppointmentModal(); closeAccountDeleteModal(); } });
     document.getElementById("lead-stage-input").innerHTML = stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("");
     document.getElementById("lead-agent-input").innerHTML = agents.map(agent => `<option value="${safe(agent)}">${safe(agent)}</option>`).join("");
     document.getElementById("registry-stage-filter").innerHTML = `<option value="">Todas as etapas</option>${stages.map(stage => `<option value="${safe(stage)}">${safe(stage)}</option>`).join("")}`;
@@ -1236,7 +1394,25 @@
     document.getElementById("agenda-events").addEventListener("click", event => {
       const openButton = event.target.closest("[data-calendar-lead]");
       if (openButton) openNotesModal(openButton.dataset.calendarLead);
+      const editButton = event.target.closest("[data-edit-appointment]");
+      if (editButton) openAppointmentModal(editButton.dataset.editAppointment);
+      const deleteButton = event.target.closest("[data-delete-appointment]");
+      if (deleteButton) {
+        const appointment = appointments.find(item => item.id === deleteButton.dataset.deleteAppointment);
+        if (!appointment || !window.confirm(`Excluir o agendamento de ${appointment.clientName} em ${new Date(appointment.startsAt).toLocaleString("pt-BR")}?`)) return;
+        apiRequest(`/api/appointments/${encodeURIComponent(appointment.id)}`, { method: "DELETE" })
+          .then(async () => {
+            try {
+              await refreshAppointments();
+              notify("Agendamento excluído.");
+            } catch (error) {
+              notify(`Agendamento excluído, mas a agenda não foi atualizada: ${error.message}`);
+            }
+          })
+          .catch(error => notify(error.message));
+      }
     });
+    document.getElementById("new-appointment").addEventListener("click", () => openAppointmentModal());
     document.getElementById("new-lead-calendar").addEventListener("click", () => { activeStage = "Lead"; openModal(); });
     document.getElementById("lead-form").addEventListener("submit", async event => {
       event.preventDefault(); const form = event.currentTarget; const lead = Object.fromEntries(new FormData(form).entries());
@@ -1254,10 +1430,11 @@
       } catch (error) { notify(error.message); }
     });
     window.setInterval(async () => {
-      if (document.hidden || document.querySelector(".lead-card.dragging") || document.getElementById("lead-modal").classList.contains("open")) return;
+      if (document.hidden || document.querySelector(".lead-card.dragging") || document.getElementById("lead-modal").classList.contains("open") || document.getElementById("appointment-modal").classList.contains("open")) return;
       try {
         const latest = (await apiRequest("/api/leads")).leads;
-        if (JSON.stringify(latest) !== JSON.stringify(leads)) { leads = latest; refresh(); }
+        const latestAppointments = (await apiRequest("/api/appointments")).appointments;
+        if (JSON.stringify(latest) !== JSON.stringify(leads) || JSON.stringify(latestAppointments) !== JSON.stringify(appointments)) { leads = latest; appointments = latestAppointments; refresh(); }
       } catch {}
     }, 15000);
     mountLeadDocumentPickers();

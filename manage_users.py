@@ -52,7 +52,7 @@ def create_user(args):
 def list_users(_args):
     with server.connect_db() as db:
         users = db.execute(
-            "SELECT name, username, role, active, created_at FROM users ORDER BY name COLLATE NOCASE"
+            "SELECT name, username, role, active, created_at FROM users ORDER BY lower(name)"
         ).fetchall()
     if not users:
         print("Nenhum acesso cadastrado.")

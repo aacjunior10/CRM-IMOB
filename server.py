@@ -84,12 +84,14 @@ def initialize_db():
                 """CREATE TABLE IF NOT EXISTS leads (
                     id TEXT PRIMARY KEY,
                     data TEXT NOT NULL,
-                    updated_at BIGINT NOT NULL
+                    updated_at BIGINT NOT NULL,
+                    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL
                 )""",
                 """CREATE TABLE IF NOT EXISTS owners (
                     id TEXT PRIMARY KEY,
                     data TEXT NOT NULL,
-                    updated_at BIGINT NOT NULL
+                    updated_at BIGINT NOT NULL,
+                    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL
                 )""",
                 """CREATE TABLE IF NOT EXISTS lead_documents (
                     id BIGSERIAL PRIMARY KEY,
@@ -98,6 +100,13 @@ def initialize_db():
                     mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'application/pdf')),
                     content BYTEA NOT NULL,
                     size BIGINT NOT NULL,
+                    created_at BIGINT NOT NULL
+                )""",
+                """CREATE TABLE IF NOT EXISTS appointments (
+                    id TEXT PRIMARY KEY,
+                    lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                    starts_at TEXT NOT NULL,
+                    details TEXT NOT NULL,
                     created_at BIGINT NOT NULL
                 )""",
                 "CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)",
@@ -109,6 +118,7 @@ def initialize_db():
                 "CREATE INDEX IF NOT EXISTS leads_updated ON leads(updated_at DESC)",
                 "CREATE INDEX IF NOT EXISTS owners_updated ON owners(updated_at DESC)",
                 "CREATE INDEX IF NOT EXISTS lead_documents_lookup ON lead_documents(lead_id, created_at DESC)",
+                "CREATE INDEX IF NOT EXISTS appointments_starts_at ON appointments(starts_at)",
             )
             for statement in statements:
                 db.execute(statement)
@@ -117,6 +127,10 @@ def initialize_db():
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT NOT NULL DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS approved INTEGER NOT NULL DEFAULT 1",
                 "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_seen BIGINT NOT NULL DEFAULT 0",
+                "ALTER TABLE leads ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users(id) ON DELETE SET NULL",
+                "ALTER TABLE owners ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users(id) ON DELETE SET NULL",
+                "CREATE INDEX IF NOT EXISTS leads_created_by ON leads(created_by)",
+                "CREATE INDEX IF NOT EXISTS owners_created_by ON owners(created_by)",
             ):
                 db.execute(statement)
             return
@@ -168,13 +182,15 @@ def initialize_db():
             CREATE TABLE IF NOT EXISTS leads (
                 id TEXT PRIMARY KEY,
                 data TEXT NOT NULL,
-                updated_at INTEGER NOT NULL
+                updated_at INTEGER NOT NULL,
+                created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
             );
             CREATE INDEX IF NOT EXISTS leads_updated ON leads(updated_at DESC);
             CREATE TABLE IF NOT EXISTS owners (
                 id TEXT PRIMARY KEY,
                 data TEXT NOT NULL,
-                updated_at INTEGER NOT NULL
+                updated_at INTEGER NOT NULL,
+                created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
             );
             CREATE INDEX IF NOT EXISTS owners_updated ON owners(updated_at DESC);
             CREATE TABLE IF NOT EXISTS lead_documents (
@@ -187,6 +203,14 @@ def initialize_db():
                 created_at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS lead_documents_lookup ON lead_documents(lead_id, created_at DESC);
+            CREATE TABLE IF NOT EXISTS appointments (
+                id TEXT PRIMARY KEY,
+                lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                starts_at TEXT NOT NULL,
+                details TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS appointments_starts_at ON appointments(starts_at);
         """)
         user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
         if "email" not in user_columns:
@@ -199,6 +223,13 @@ def initialize_db():
         if "last_seen" not in session_columns:
             db.execute("ALTER TABLE sessions ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
         db.execute("CREATE INDEX IF NOT EXISTS sessions_last_seen ON sessions(last_seen)")
+        for table in ("leads", "owners"):
+            columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            if "created_by" not in columns:
+                db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL"
+                )
+            db.execute(f"CREATE INDEX IF NOT EXISTS {table}_created_by ON {table}(created_by)")
 
 
 def validate_profile_photo(value):
@@ -421,6 +452,14 @@ class CRMHandler(BaseHTTPRequestHandler):
             return None
         return user
 
+    def can_access_lead(self, db, lead_id, user):
+        if user["role"] == "admin":
+            return bool(db.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone())
+        return bool(db.execute(
+            "SELECT 1 FROM leads WHERE id = ? AND created_by = ?",
+            (lead_id, user["id"]),
+        ).fetchone())
+
     def do_GET(self):
         path = self.request_path
         if path == "/api/me":
@@ -441,17 +480,65 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"users": [dict(item) for item in users], "capacity": "unlimited", "online": online, "currentUserId": user["id"]})
             return
         if path == "/api/leads":
-            if not self.require_user():
+            user = self.require_user()
+            if not user:
                 return
             with connect_db() as db:
-                rows = db.execute("SELECT data, updated_at FROM leads ORDER BY updated_at DESC, id DESC").fetchall()
+                if user["role"] == "admin":
+                    rows = db.execute("SELECT data, updated_at FROM leads ORDER BY updated_at DESC, id DESC").fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT data, updated_at FROM leads WHERE created_by = ? ORDER BY updated_at DESC, id DESC",
+                        (user["id"],),
+                    ).fetchall()
             self.send_json(200, {"leads": [{**json.loads(row["data"]), "updatedAt": row["updated_at"]} for row in rows]})
             return
-        if path == "/api/owners":
-            if not self.require_user():
+        if path == "/api/appointments":
+            user = self.require_user()
+            if not user:
                 return
             with connect_db() as db:
-                rows = db.execute("SELECT data, updated_at FROM owners ORDER BY updated_at DESC, id DESC").fetchall()
+                if user["role"] == "admin":
+                    rows = db.execute(
+                        "SELECT appointments.id, appointments.lead_id, appointments.starts_at, appointments.details, leads.data "
+                        "FROM appointments JOIN leads ON leads.id = appointments.lead_id "
+                        "ORDER BY appointments.starts_at, appointments.id"
+                    ).fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT appointments.id, appointments.lead_id, appointments.starts_at, appointments.details, leads.data "
+                        "FROM appointments JOIN leads ON leads.id = appointments.lead_id "
+                        "WHERE leads.created_by = ? ORDER BY appointments.starts_at, appointments.id",
+                        (user["id"],),
+                    ).fetchall()
+            appointments = []
+            for row in rows:
+                lead = json.loads(row["data"])
+                appointments.append({
+                    "id": row["id"],
+                    "leadId": row["lead_id"],
+                    "startsAt": row["starts_at"],
+                    "details": row["details"],
+                    "clientName": lead["name"],
+                    "phone": lead.get("phone", ""),
+                    "email": lead.get("email", ""),
+                    "property": lead.get("property", ""),
+                    "agent": lead.get("agent", ""),
+                })
+            self.send_json(200, {"appointments": appointments})
+            return
+        if path == "/api/owners":
+            user = self.require_user()
+            if not user:
+                return
+            with connect_db() as db:
+                if user["role"] == "admin":
+                    rows = db.execute("SELECT data, updated_at FROM owners ORDER BY updated_at DESC, id DESC").fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT data, updated_at FROM owners WHERE created_by = ? ORDER BY updated_at DESC, id DESC",
+                        (user["id"],),
+                    ).fetchall()
             self.send_json(200, {"owners": [{**json.loads(row["data"]), "updatedAt": row["updated_at"]} for row in rows]})
             return
         lead_documents_prefix = "/api/leads/"
@@ -539,6 +626,8 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.create_lead(data)
         elif path == "/api/owners":
             self.create_owner(data)
+        elif path == "/api/appointments":
+            self.create_appointment(data)
         elif path == "/api/leads/seed":
             self.seed_leads(data)
         else:
@@ -555,6 +644,8 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/users/"):
             self.update_user(unquote(path[len("/api/users/"):]), data)
+        elif path.startswith("/api/appointments/"):
+            self.update_appointment(unquote(path[len("/api/appointments/"):]), data)
         elif path.startswith("/api/leads/"):
             self.update_lead(unquote(path[len("/api/leads/"):]), data)
         else:
@@ -568,6 +659,14 @@ class CRMHandler(BaseHTTPRequestHandler):
         document_prefix = "/api/lead-documents/"
         if path.startswith(document_prefix):
             self.delete_lead_document(unquote(path[len(document_prefix):]))
+            return
+        appointment_prefix = "/api/appointments/"
+        if path.startswith(appointment_prefix):
+            self.delete_appointment(unquote(path[len(appointment_prefix):]))
+            return
+        lead_prefix = "/api/leads/"
+        if path.startswith(lead_prefix):
+            self.delete_lead(unquote(path[len(lead_prefix):]))
             return
         owner_prefix = "/api/owners/"
         if path.startswith(owner_prefix):
@@ -603,17 +702,19 @@ class CRMHandler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True})
 
     def list_lead_documents(self, lead_id):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         with connect_db() as db:
-            if not db.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone():
+            if not self.can_access_lead(db, lead_id, user):
                 self.send_json(404, {"error": "Lead não encontrada."})
                 return
             rows = db.execute("SELECT id, name, mime_type, size, created_at FROM lead_documents WHERE lead_id = ? ORDER BY created_at DESC, id DESC", (lead_id,)).fetchall()
         self.send_json(200, {"documents": [dict(row) for row in rows]})
 
     def upload_lead_document(self, lead_id):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         encoded_name = self.headers.get("X-File-Name", "")
         name = unquote(encoded_name).replace("\\", "/").rsplit("/", 1)[-1].strip()
@@ -654,7 +755,7 @@ class CRMHandler(BaseHTTPRequestHandler):
             return
         with connect_db() as db:
             db.execute("BEGIN IMMEDIATE")
-            if not db.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone():
+            if not self.can_access_lead(db, lead_id, user):
                 self.send_json(404, {"error": "Lead não encontrada."})
                 return
             document_count = db.execute("SELECT COUNT(*) FROM lead_documents WHERE lead_id = ?", (lead_id,)).fetchone()[0]
@@ -665,16 +766,21 @@ class CRMHandler(BaseHTTPRequestHandler):
         self.send_json(201, {"document": {"id": cursor.lastrowid, "name": name, "mime_type": mime_type, "size": len(content)}})
 
     def send_lead_document(self, document_id):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         if not document_id.isdigit():
             self.send_json(400, {"error": "Documento inválido."})
             return
         with connect_db() as db:
-            row = db.execute("SELECT name, mime_type, content FROM lead_documents WHERE id = ?", (int(document_id),)).fetchone()
+            row = db.execute("SELECT lead_id, name, mime_type, content FROM lead_documents WHERE id = ?", (int(document_id),)).fetchone()
         if not row:
             self.send_json(404, {"error": "Documento não encontrado."})
             return
+        with connect_db() as db:
+            if not self.can_access_lead(db, row["lead_id"], user):
+                self.send_json(404, {"error": "Documento não encontrado."})
+                return
         self.send_response(200)
         self.send_header("Content-Type", row["mime_type"])
         self.send_header("Content-Length", str(len(row["content"])))
@@ -685,33 +791,153 @@ class CRMHandler(BaseHTTPRequestHandler):
         self.wfile.write(row["content"])
 
     def delete_lead_document(self, document_id):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         if not document_id.isdigit():
             self.send_json(400, {"error": "Documento inválido."})
             return
         with connect_db() as db:
+            row = db.execute("SELECT lead_id FROM lead_documents WHERE id = ?", (int(document_id),)).fetchone()
+            if not row or not self.can_access_lead(db, row["lead_id"], user):
+                self.send_json(404, {"error": "Documento não encontrado."})
+                return
             deleted = db.execute("DELETE FROM lead_documents WHERE id = ?", (int(document_id),)).rowcount
         if not deleted:
             self.send_json(404, {"error": "Documento não encontrado."})
             return
         self.send_json(200, {"ok": True})
 
+    def delete_lead(self, lead_id):
+        user = self.require_user()
+        if not user:
+            return
+        if not lead_id or "/" in lead_id:
+            self.send_json(400, {"error": "Lead inválida."})
+            return
+        with connect_db() as db:
+            if user["role"] == "admin":
+                deleted = db.execute("DELETE FROM leads WHERE id = ?", (lead_id,)).rowcount
+            else:
+                deleted = db.execute(
+                    "DELETE FROM leads WHERE id = ? AND created_by = ?",
+                    (lead_id, user["id"]),
+                ).rowcount
+        if not deleted:
+            self.send_json(404, {"error": "Lead não encontrada."})
+            return
+        self.send_json(200, {"ok": True})
+
+    def validate_appointment(self, data):
+        lead_id = data.get("leadId")
+        starts_at = data.get("startsAt")
+        details = data.get("details", "")
+        if not isinstance(lead_id, str) or not lead_id or len(lead_id) > 100 or "/" in lead_id:
+            return None, "Selecione um cliente válido."
+        if not isinstance(starts_at, str) or not starts_at or not valid_action_datetime(starts_at):
+            return None, "Informe uma data e hora válidas para o agendamento."
+        if not isinstance(details, str) or len(details.strip()) > 1000:
+            return None, "As informações do agendamento devem ter até 1.000 caracteres."
+        return {
+            "lead_id": lead_id,
+            "starts_at": starts_at,
+            "details": details.strip(),
+        }, None
+
+    def create_appointment(self, data):
+        user = self.require_user()
+        if not user:
+            return
+        appointment, error = self.validate_appointment(data)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        appointment_id = secrets.token_urlsafe(12)
+        with connect_db() as db:
+            if not self.can_access_lead(db, appointment["lead_id"], user):
+                self.send_json(404, {"error": "Cliente não encontrado."})
+                return
+            db.execute(
+                "INSERT INTO appointments(id, lead_id, starts_at, details, created_at) VALUES (?, ?, ?, ?, ?)",
+                (appointment_id, appointment["lead_id"], appointment["starts_at"], appointment["details"], int(time.time())),
+            )
+        self.send_json(201, {"appointment": {"id": appointment_id, **appointment}})
+
+    def update_appointment(self, appointment_id, data):
+        user = self.require_user()
+        if not user:
+            return
+        if not appointment_id or "/" in appointment_id:
+            self.send_json(400, {"error": "Agendamento inválido."})
+            return
+        appointment, error = self.validate_appointment(data)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        with connect_db() as db:
+            if not self.can_access_lead(db, appointment["lead_id"], user):
+                self.send_json(404, {"error": "Cliente não encontrado."})
+                return
+            if user["role"] != "admin" and not db.execute(
+                "SELECT 1 FROM appointments JOIN leads ON leads.id = appointments.lead_id "
+                "WHERE appointments.id = ? AND leads.created_by = ?",
+                (appointment_id, user["id"]),
+            ).fetchone():
+                self.send_json(404, {"error": "Agendamento não encontrado."})
+                return
+            updated = db.execute(
+                "UPDATE appointments SET lead_id = ?, starts_at = ?, details = ? WHERE id = ?",
+                (appointment["lead_id"], appointment["starts_at"], appointment["details"], appointment_id),
+            ).rowcount
+        if not updated:
+            self.send_json(404, {"error": "Agendamento não encontrado."})
+            return
+        self.send_json(200, {"ok": True})
+
+    def delete_appointment(self, appointment_id):
+        user = self.require_user()
+        if not user:
+            return
+        if not appointment_id or "/" in appointment_id:
+            self.send_json(400, {"error": "Agendamento inválido."})
+            return
+        with connect_db() as db:
+            if user["role"] == "admin":
+                deleted = db.execute("DELETE FROM appointments WHERE id = ?", (appointment_id,)).rowcount
+            else:
+                deleted = db.execute(
+                    "DELETE FROM appointments WHERE id = ? AND EXISTS ("
+                    "SELECT 1 FROM leads WHERE leads.id = appointments.lead_id AND leads.created_by = ?)",
+                    (appointment_id, user["id"]),
+                ).rowcount
+        if not deleted:
+            self.send_json(404, {"error": "Agendamento não encontrado."})
+            return
+        self.send_json(200, {"ok": True})
+
     def delete_owner(self, owner_id):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         if not owner_id:
             self.send_json(400, {"error": "Proprietário inválido."})
             return
         with connect_db() as db:
-            deleted = db.execute("DELETE FROM owners WHERE id = ?", (owner_id,)).rowcount
+            if user["role"] == "admin":
+                deleted = db.execute("DELETE FROM owners WHERE id = ?", (owner_id,)).rowcount
+            else:
+                deleted = db.execute(
+                    "DELETE FROM owners WHERE id = ? AND created_by = ?",
+                    (owner_id, user["id"]),
+                ).rowcount
         if not deleted:
             self.send_json(404, {"error": "Proprietário não encontrado."})
             return
         self.send_json(200, {"ok": True})
 
     def create_lead(self, data):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         lead = self.validate_lead(data)
         if not lead:
@@ -719,11 +945,15 @@ class CRMHandler(BaseHTTPRequestHandler):
         lead["id"] = secrets.token_urlsafe(12)
         lead["updated"] = "Agora"
         with connect_db() as db:
-            db.execute("INSERT INTO leads(id, data, updated_at) VALUES (?, ?, ?)", (lead["id"], json.dumps(lead, ensure_ascii=False), int(time.time())))
+            db.execute(
+                "INSERT INTO leads(id, data, updated_at, created_by) VALUES (?, ?, ?, ?)",
+                (lead["id"], json.dumps(lead, ensure_ascii=False), int(time.time()), user["id"]),
+            )
         self.send_json(201, {"lead": lead})
 
     def create_owner(self, data):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         owner = self.validate_owner(data)
         if not owner:
@@ -731,11 +961,15 @@ class CRMHandler(BaseHTTPRequestHandler):
         owner["id"] = secrets.token_urlsafe(12)
         owner["updated"] = "Agora"
         with connect_db() as db:
-            db.execute("INSERT INTO owners(id, data, updated_at) VALUES (?, ?, ?)", (owner["id"], json.dumps(owner, ensure_ascii=False), int(time.time())))
+            db.execute(
+                "INSERT INTO owners(id, data, updated_at, created_by) VALUES (?, ?, ?, ?)",
+                (owner["id"], json.dumps(owner, ensure_ascii=False), int(time.time()), user["id"]),
+            )
         self.send_json(201, {"owner": owner})
 
     def seed_leads(self, data):
-        if not self.require_user(admin=True):
+        user = self.require_user(admin=True)
+        if not user:
             return
         seeds = data.get("leads") if isinstance(data, dict) else None
         if not isinstance(seeds, list) or len(seeds) > 100:
@@ -755,7 +989,10 @@ class CRMHandler(BaseHTTPRequestHandler):
                         continue
                     lead["id"] = secrets.token_urlsafe(12)
                     lead["updated"] = str(lead_data.get("updated", "Recente"))[:60]
-                    db.execute("INSERT INTO leads(id, data, updated_at) VALUES (?, ?, ?)", (lead["id"], json.dumps(lead, ensure_ascii=False), now))
+                    db.execute(
+                        "INSERT INTO leads(id, data, updated_at, created_by) VALUES (?, ?, ?, ?)",
+                        (lead["id"], json.dumps(lead, ensure_ascii=False), now, user["id"]),
+                    )
                 seeded = True
         with connect_db() as db:
             rows = db.execute("SELECT data, updated_at FROM leads ORDER BY updated_at DESC, id DESC").fetchall()
@@ -818,12 +1055,7 @@ class CRMHandler(BaseHTTPRequestHandler):
         name = str(data.get("name", "")).strip()[:100]
         phone = str(data.get("phone", "")).strip()[:40]
         email = str(data.get("email", "")).strip().lower()[:254]
-        property_name = str(data.get("property", "")).strip()[:200]
-        status = str(data.get("status", "Disponível")).strip()[:30]
-        address = str(data.get("address", "")).strip()[:200]
-        city = str(data.get("city", "")).strip()[:80]
         notes = str(data.get("notes", "")).strip()[:5000]
-        value = data.get("value", 0)
         if len(name.split()) < 2:
             if respond:
                 self.send_json(400, {"error": "Informe o nome completo do proprietário."})
@@ -837,30 +1069,70 @@ class CRMHandler(BaseHTTPRequestHandler):
             if respond:
                 self.send_json(400, {"error": "Informe um e-mail válido para o proprietário."})
             return None
-        try:
-            value = max(0, min(float(value or 0), 1_000_000_000_000))
-        except (TypeError, ValueError):
+
+        raw_properties = data.get("properties")
+        legacy_property = raw_properties is None
+        if legacy_property:
+            raw_properties = [{
+                "property": data.get("property", ""),
+                "value": data.get("value", 0),
+                "status": data.get("status", "Disponível"),
+                "address": data.get("address", ""),
+                "city": data.get("city", ""),
+            }]
+        if not isinstance(raw_properties, list) or not raw_properties:
             if respond:
-                self.send_json(400, {"error": "Valor do imóvel inválido."})
+                self.send_json(400, {"error": "Cadastre ao menos um imóvel para o proprietário."})
             return None
-        valid_status = {"Disponível", "Reservado", "Vendido", "Em negociação"}
-        if status not in valid_status:
-            status = "Disponível"
+        properties = []
+        legacy_statuses = {"Disponível", "Indisponível", "Reservado", "Vendido", "Em negociação"}
+        for raw_property in raw_properties:
+            if not isinstance(raw_property, dict):
+                if respond:
+                    self.send_json(400, {"error": "Dados de imóvel inválidos."})
+                return None
+            property_name = str(raw_property.get("property", "")).strip()[:200]
+            if len(property_name) < 3:
+                if respond:
+                    self.send_json(400, {"error": "Informe a descrição de cada imóvel."})
+                return None
+            try:
+                value = max(0, min(float(raw_property.get("value", 0) or 0), 1_000_000_000_000))
+            except (TypeError, ValueError):
+                if respond:
+                    self.send_json(400, {"error": "Valor do imóvel inválido."})
+                return None
+            status = str(raw_property.get("status", "Disponível")).strip()
+            valid_statuses = legacy_statuses if legacy_property else {"Disponível", "Indisponível"}
+            if status not in valid_statuses:
+                if respond:
+                    self.send_json(400, {"error": "Selecione Disponível ou Indisponível para cada imóvel."})
+                return None
+            properties.append({
+                "property": property_name,
+                "value": value,
+                "status": status,
+                "address": str(raw_property.get("address", "")).strip()[:200],
+                "city": str(raw_property.get("city", "")).strip()[:80],
+            })
+        first_property = properties[0]
         return {
             "name": name,
             "phone": phone,
             "email": email,
-            "property": property_name,
-            "address": address,
-            "city": city,
-            "value": value,
-            "status": status,
+            "properties": properties,
+            "property": first_property["property"],
+            "address": first_property["address"],
+            "city": first_property["city"],
+            "value": first_property["value"],
+            "status": first_property["status"],
             "notes": notes,
             "source": "Cadastro do proprietário",
         }
 
     def update_lead(self, lead_id, data):
-        if not self.require_user():
+        user = self.require_user()
+        if not user:
             return
         stages = ("Lead", "Atendimento", "Agendamento", "Visita", "Proposta", "Venda concretizada", "Venda perdida")
         if "stage" in data and data["stage"] not in stages:
@@ -879,7 +1151,13 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Nenhuma alteração informada."})
             return
         with connect_db() as db:
-            row = db.execute("SELECT data FROM leads WHERE id = ?", (lead_id,)).fetchone()
+            if user["role"] == "admin":
+                row = db.execute("SELECT data FROM leads WHERE id = ?", (lead_id,)).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT data FROM leads WHERE id = ? AND created_by = ?",
+                    (lead_id, user["id"]),
+                ).fetchone()
             if not row:
                 self.send_json(404, {"error": "Lead não encontrada."})
                 return
