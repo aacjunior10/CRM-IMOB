@@ -125,6 +125,13 @@
     }
     .approve-button:hover { background:#dff1e3; }
     .approve-button:disabled { opacity:.6; cursor:wait; }
+    .status-button {
+      margin-right:6px; border:1px solid #e8d4a2; border-radius:8px; padding:7px 10px;
+      background:#fff8e8; color:#80601f; font-weight:700; cursor:pointer;
+    }
+    .status-button.activate { border-color:#bfe0c5; background:#edf8ef; color:#2a6449; }
+    .status-button:hover { filter:brightness(.97); }
+    .status-button:disabled { opacity:.6; cursor:wait; }
     @media (max-width:900px) {
       .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .layout { grid-template-columns:1fr; }
@@ -282,7 +289,7 @@
                 <td class="muted">${user.email || '-'}</td>
                 <td>${roleBadge(user)}</td>
                 <td>${statusBadge(user)}</td>
-                <td>${user.id === data.currentUserId ? '-' : `${!user.approved ? `<button class="approve-button" type="button" data-user-id="${user.id}">Aprovar</button>` : ''}<button class="delete-button" type="button" data-user-id="${user.id}">Excluir</button>`}</td>
+                <td>${user.id === data.currentUserId ? '-' : `${!user.approved ? `<button class="approve-button" type="button" data-user-id="${user.id}">Aprovar</button>` : `<button class="status-button ${user.active ? '' : 'activate'}" type="button" data-user-id="${user.id}" data-active="${user.active ? 'false' : 'true'}">${user.active ? 'Desativar' : 'Ativar'}</button>`}<button class="delete-button" type="button" data-user-id="${user.id}">Excluir</button>`}</td>
               </tr>
             `).join('')
           : '<tr><td colspan="5" class="muted">Nenhum usuário encontrado.</td></tr>';
@@ -294,31 +301,34 @@
     searchInput.addEventListener('input', loadUsers);
 
     tableBody.addEventListener('click', async (event) => {
-      const button = event.target.closest('.approve-button, .delete-button');
+      const button = event.target.closest('.approve-button, .status-button, .delete-button');
       if (!button) return;
 
       const userName = button.closest('tr').querySelector('.user-cell strong').textContent;
       const approving = button.classList.contains('approve-button');
-      if (!approving && !window.confirm(`Excluir permanentemente o usuário ${userName}? Esta ação não pode ser desfeita.`)) return;
+      const changingStatus = button.classList.contains('status-button');
+      const activating = changingStatus && button.dataset.active === 'true';
+      if (changingStatus && !activating && !window.confirm(`Desativar a conta de ${userName}? A sessão atual será encerrada.`)) return;
+      if (!approving && !changingStatus && !window.confirm(`Excluir permanentemente o usuário ${userName}? Esta ação não pode ser desfeita.`)) return;
 
       button.disabled = true;
-      button.textContent = approving ? 'Aprovando...' : 'Excluindo...';
+      button.textContent = approving ? 'Aprovando...' : changingStatus ? (activating ? 'Ativando...' : 'Desativando...') : 'Excluindo...';
       try {
         const response = await fetch(`/api/users/${encodeURIComponent(button.dataset.userId)}`, {
-          method: approving ? 'PATCH' : 'DELETE',
+          method: approving || changingStatus ? 'PATCH' : 'DELETE',
           credentials: 'same-origin',
-          ...(approving ? {
+          ...(approving || changingStatus ? {
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ approved: true })
+            body: JSON.stringify(approving ? { approved: true } : { active: activating })
           } : {})
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || (approving ? 'Erro ao aprovar usuário.' : 'Erro ao excluir usuário.'));
+        if (!response.ok) throw new Error(result.error || (approving ? 'Erro ao aprovar usuário.' : changingStatus ? 'Erro ao alterar o status da conta.' : 'Erro ao excluir usuário.'));
         await loadUsers();
       } catch (error) {
         window.alert(error.message);
         button.disabled = false;
-        button.textContent = approving ? 'Aprovar' : 'Excluir';
+        button.textContent = approving ? 'Aprovar' : changingStatus ? (activating ? 'Ativar' : 'Desativar') : 'Excluir';
       }
     });
 
