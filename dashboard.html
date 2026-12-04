@@ -1163,6 +1163,7 @@
           avatar.textContent = user.username.slice(0, 2).toLocaleUpperCase("pt-BR");
         }
         document.getElementById("admin-nav").hidden = user.role !== "admin";
+        switchView(activeView);
         window.setInterval(() => {
           fetch("/api/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" })
             .then(response => {
@@ -1178,7 +1179,6 @@
           leads = result.leads;
         }
         refresh();
-        switchView(activeView);
       } catch (error) {
         if (error.status === 401) notifySessionExpired();
         else notify(error instanceof Error ? error.message : "Não foi possível carregar os dados do CRM.");
