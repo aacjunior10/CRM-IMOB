@@ -533,21 +533,24 @@
     let appointments = [];
     let editingAppointmentId = "";
     let activeStage = "Lead";
-    let activeView = "dashboard";
+    const crmViews = ["dashboard", "pipeline", "leads", "owners", "calendar"];
+    const savedView = sessionStorage.getItem("crm-active-view");
+    let activeView = crmViews.includes(savedView) ? savedView : "dashboard";
     let editingNotesLeadId = "";
     let calendarMonth = new Date();
     let selectedCalendarDate = localDateKey(new Date());
     let performanceChart;
     let stageChart;
     let toastTimer;
+    let sessionExpiredNotified = false;
     async function apiRequest(path, options = {}) {
       const response = await fetch(path, { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
       const result = await response.json();
-      if (response.status === 401) {
-        window.location.replace("/");
-        throw new Error("Sua sessão expirou. Faça login novamente.");
+      if (!response.ok) {
+        const error = new Error(response.status === 401 ? "Sua sessão expirou. Recarregue a página e entre novamente." : result.error || "Não foi possível concluir a operação.");
+        error.status = response.status;
+        throw error;
       }
-      if (!response.ok) throw new Error(result.error || "Não foi possível concluir a operação.");
       return result;
     }
     function validateLeadDocuments(files, existingCount = 0) {
@@ -962,6 +965,7 @@
     function refresh() { renderBoard(); renderLeadRegistry(); renderOwnerRegistry(); renderDashboard(); renderCalendar(); }
     function switchView(view) {
       activeView = view;
+      sessionStorage.setItem("crm-active-view", view);
       document.getElementById("dashboard-view").classList.toggle("hidden", view !== "dashboard");
       document.getElementById("pipeline-view").classList.toggle("visible", view === "pipeline");
       document.getElementById("leads-view").classList.toggle("visible", view === "leads");
@@ -1056,6 +1060,11 @@
     }
     function closeNotesModal() { document.getElementById("notes-modal").classList.remove("open"); document.getElementById("notes-documents-input").value = ""; editingNotesLeadId = ""; }
     function notify(message) { const toast = document.getElementById("toast"); document.getElementById("toast-message").textContent = message; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2400); }
+    function notifySessionExpired() {
+      if (sessionExpiredNotified) return;
+      sessionExpiredNotified = true;
+      notify("Sua sessão expirou. Recarregue a página e entre novamente.");
+    }
     async function moveLead(id, stage) {
       const lead = leads.find(item => item.id === id);
       if (!lead || lead.stage === stage) return;
@@ -1157,9 +1166,9 @@
         window.setInterval(() => {
           fetch("/api/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" })
             .then(response => {
-              if (response.status === 401) window.location.replace("/");
+              if (response.status === 401) notifySessionExpired();
             })
-            .catch(() => {});
+            .catch(error => console.error("Falha ao renovar a sessão do CRM.", error));
         }, 30_000);
         leads = (await apiRequest("/api/leads")).leads;
         appointments = (await apiRequest("/api/appointments")).appointments;
@@ -1169,7 +1178,11 @@
           leads = result.leads;
         }
         refresh();
-      } catch { window.location.replace("/"); }
+        switchView(activeView);
+      } catch (error) {
+        if (error.status === 401) notifySessionExpired();
+        else notify(error instanceof Error ? error.message : "Não foi possível carregar os dados do CRM.");
+      }
     }
     document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
     document.getElementById("kanban-board").addEventListener("click", event => {
@@ -1456,7 +1469,10 @@
         const latest = (await apiRequest("/api/leads")).leads;
         const latestAppointments = (await apiRequest("/api/appointments")).appointments;
         if (JSON.stringify(latest) !== JSON.stringify(leads) || JSON.stringify(latestAppointments) !== JSON.stringify(appointments)) { leads = latest; appointments = latestAppointments; refresh(); }
-      } catch {}
+      } catch (error) {
+        if (error.status === 401) notifySessionExpired();
+        else console.error("Falha ao atualizar os dados do CRM.", error);
+      }
     }, 15000);
     mountLeadDocumentPickers();
     if (window.lucide) lucide.createIcons();
