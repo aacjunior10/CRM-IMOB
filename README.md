@@ -47,7 +47,7 @@ python manage_users.py reset-password --username pessoa
 python manage_users.py set-role --username pessoa --role admin
 ```
 
-Os usuários, sessões e leads compartilhadas ficam no banco de dados configurado. Senhas são derivadas com PBKDF2-HMAC-SHA256; o servidor armazena somente hashes com salt. Após cinco tentativas incorretas para o mesmo usuário e endereço, o login é bloqueado por 15 minutos. Desativar uma conta encerra suas sessões.
+Os usuários, sessões e leads compartilhadas ficam no banco de dados configurado. Senhas são derivadas com PBKDF2-HMAC-SHA256; o servidor armazena somente hashes com salt. Após cinco tentativas incorretas para o mesmo usuário e endereço, o login é bloqueado por 15 minutos. Após 30 minutos sem interação, a sessão é encerrada e o usuário precisa fazer login novamente. Desativar uma conta encerra suas sessões.
 
 No cadastro de proprietários, é possível incluir vários imóveis para o mesmo titular. A disponibilidade é definida individualmente para cada imóvel como **Disponível** ou **Indisponível**; cadastros antigos com um único imóvel continuam sendo exibidos.
 

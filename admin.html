@@ -246,6 +246,96 @@
     const pendingUsersEl = document.getElementById('pending-users');
     const tableBody = document.getElementById('users-table');
     const searchInput = document.getElementById('user-search');
+    const sessionIdleMs = 30 * 60 * 1000;
+    const lastActivityKey = 'crm-last-activity';
+    let lastActivityAt = Date.now();
+    let lastHeartbeatAt = Date.now();
+    let activitySinceHeartbeat = false;
+    let sessionExpired = false;
+    let idleCheckTimer;
+
+    function latestActivityAt() {
+      return Math.max(lastActivityAt, Number(localStorage.getItem(lastActivityKey)) || 0);
+    }
+
+    function endIdleSession(reason = 'idle') {
+      if (sessionExpired) return;
+      sessionExpired = true;
+      fetch('/api/logout', { method: 'POST', credentials: 'same-origin' })
+        .catch(error => console.error('Falha ao encerrar a sessão inativa do CRM.', error))
+        .finally(() => location.replace(`/login?reason=${reason}`));
+    }
+
+    function scheduleIdleCheck() {
+      clearTimeout(idleCheckTimer);
+      const remaining = sessionIdleMs - (Date.now() - latestActivityAt());
+      if (remaining <= 0) {
+        endIdleSession();
+        return;
+      }
+      idleCheckTimer = window.setTimeout(scheduleIdleCheck, remaining);
+    }
+
+    function sendActivityHeartbeat() {
+      if (!activitySinceHeartbeat || sessionExpired) return;
+      activitySinceHeartbeat = false;
+      lastHeartbeatAt = Date.now();
+      fetch('/api/heartbeat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' })
+        .then(response => {
+          if (response.status === 401) endIdleSession('expired');
+          else if (!response.ok) {
+            activitySinceHeartbeat = true;
+            console.error('Falha ao atualizar a atividade da sessão do CRM.', response.status);
+          }
+        })
+        .catch(error => {
+          activitySinceHeartbeat = true;
+          console.error('Falha ao atualizar a atividade da sessão do CRM.', error);
+        });
+    }
+
+    function recordUserActivity() {
+      if (sessionExpired) return;
+      const now = Date.now();
+      if (now - latestActivityAt() >= sessionIdleMs) {
+        endIdleSession();
+        return;
+      }
+      if (now - lastActivityAt < 1000) return;
+      lastActivityAt = now;
+      localStorage.setItem(lastActivityKey, String(now));
+      activitySinceHeartbeat = true;
+      scheduleIdleCheck();
+      if (now - lastHeartbeatAt >= 30_000) sendActivityHeartbeat();
+    }
+
+    function startSessionIdleTimeout() {
+      lastActivityAt = Date.now();
+      localStorage.setItem(lastActivityKey, String(lastActivityAt));
+      ['pointerdown', 'pointermove', 'keydown', 'input', 'touchstart', 'wheel'].forEach(type => {
+        document.addEventListener(type, recordUserActivity, { passive: true });
+      });
+      window.addEventListener('storage', event => {
+        if (event.key === lastActivityKey && Number(event.newValue) > lastActivityAt) {
+          lastActivityAt = Number(event.newValue);
+          scheduleIdleCheck();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) scheduleIdleCheck();
+      });
+      scheduleIdleCheck();
+      window.setInterval(sendActivityHeartbeat, 30_000);
+      window.setInterval(() => {
+        if (sessionExpired) return;
+        const activityAt = latestActivityAt();
+        if (Date.now() - activityAt >= sessionIdleMs) endIdleSession();
+        else if (activityAt > lastActivityAt) {
+          lastActivityAt = activityAt;
+          scheduleIdleCheck();
+        }
+      }, 10_000);
+    }
 
     function renderStats(users) {
       totalUsersEl.textContent = users.length;
@@ -404,6 +494,7 @@
     });
 
     updateCreateFormState();
+    startSessionIdleTimeout();
     loadUsers();
   </script>
 </body>

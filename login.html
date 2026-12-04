@@ -176,6 +176,13 @@
   <script>
     const form = document.getElementById('login-form');
     const message = document.getElementById('message');
+    if (new URLSearchParams(window.location.search).get('reason') === 'idle') {
+      message.className = 'alert success';
+      message.textContent = 'Sua sessão foi encerrada após 30 minutos sem atividade. Faça login novamente.';
+    } else if (new URLSearchParams(window.location.search).get('reason') === 'expired') {
+      message.className = 'alert success';
+      message.textContent = 'Sua sessão expirou. Faça login novamente.';
+    }
     const passwordInput = document.getElementById('password');
     const togglePassword = document.querySelector('.toggle-password');
     const submitButton = document.getElementById('submit-button');

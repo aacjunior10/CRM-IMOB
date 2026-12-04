@@ -543,6 +543,12 @@
     let stageChart;
     let toastTimer;
     let sessionExpiredNotified = false;
+    const SESSION_IDLE_MS = 30 * 60 * 1000;
+    const LAST_ACTIVITY_KEY = "crm-last-activity";
+    let lastActivityAt = Date.now();
+    let lastHeartbeatAt = Date.now();
+    let activitySinceHeartbeat = false;
+    let idleCheckTimer;
     async function apiRequest(path, options = {}) {
       const response = await fetch(path, { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
       const result = await response.json();
@@ -1064,7 +1070,75 @@
     function notifySessionExpired() {
       if (sessionExpiredNotified) return;
       sessionExpiredNotified = true;
-      notify("Sua sessão expirou. Recarregue a página e entre novamente.");
+      window.location.replace("/login?reason=expired");
+    }
+    function latestActivityAt() {
+      return Math.max(lastActivityAt, Number(localStorage.getItem(LAST_ACTIVITY_KEY)) || 0);
+    }
+    function endIdleSession() {
+      if (sessionExpiredNotified) return;
+      sessionExpiredNotified = true;
+      fetch("/api/logout", { method: "POST", credentials: "same-origin" })
+        .catch(error => console.error("Falha ao encerrar a sessão inativa do CRM.", error))
+        .finally(() => window.location.replace("/login?reason=idle"));
+    }
+    function scheduleIdleCheck() {
+      clearTimeout(idleCheckTimer);
+      const remaining = SESSION_IDLE_MS - (Date.now() - latestActivityAt());
+      if (remaining <= 0) {
+        endIdleSession();
+        return;
+      }
+      idleCheckTimer = window.setTimeout(scheduleIdleCheck, remaining);
+    }
+    function sendActivityHeartbeat() {
+      if (!activitySinceHeartbeat || sessionExpiredNotified) return;
+      activitySinceHeartbeat = false;
+      lastHeartbeatAt = Date.now();
+      fetch("/api/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" })
+        .then(response => {
+          if (response.status === 401) notifySessionExpired();
+          else if (!response.ok) {
+            activitySinceHeartbeat = true;
+            console.error("Falha ao atualizar a atividade da sessão do CRM.", response.status);
+          }
+        })
+        .catch(error => {
+          activitySinceHeartbeat = true;
+          console.error("Falha ao atualizar a atividade da sessão do CRM.", error);
+        });
+    }
+    function recordUserActivity() {
+      if (sessionExpiredNotified) return;
+      const now = Date.now();
+      if (now - latestActivityAt() >= SESSION_IDLE_MS) {
+        endIdleSession();
+        return;
+      }
+      if (now - lastActivityAt < 1000) return;
+      lastActivityAt = now;
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+      activitySinceHeartbeat = true;
+      scheduleIdleCheck();
+      if (now - lastHeartbeatAt >= 30_000) sendActivityHeartbeat();
+    }
+    function startSessionIdleTimeout() {
+      lastActivityAt = Date.now();
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(lastActivityAt));
+      ["pointerdown", "pointermove", "keydown", "input", "touchstart", "wheel"].forEach(type => {
+        document.addEventListener(type, recordUserActivity, { passive: true });
+      });
+      window.addEventListener("storage", event => {
+        if (event.key === LAST_ACTIVITY_KEY && Number(event.newValue) > lastActivityAt) {
+          lastActivityAt = Number(event.newValue);
+          scheduleIdleCheck();
+        }
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) scheduleIdleCheck();
+      });
+      scheduleIdleCheck();
+      window.setInterval(sendActivityHeartbeat, 30_000);
     }
     async function moveLead(id, stage) {
       const lead = leads.find(item => item.id === id);
@@ -1164,14 +1238,17 @@
           avatar.textContent = user.username.slice(0, 2).toLocaleUpperCase("pt-BR");
         }
         document.getElementById("admin-nav").hidden = user.role !== "admin";
+        startSessionIdleTimeout();
         switchView(activeView);
         window.setInterval(() => {
-          fetch("/api/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" })
-            .then(response => {
-              if (response.status === 401) notifySessionExpired();
-            })
-            .catch(error => console.error("Falha ao renovar a sessão do CRM.", error));
-        }, 30_000);
+          if (sessionExpiredNotified) return;
+          const activityAt = latestActivityAt();
+          if (Date.now() - activityAt >= SESSION_IDLE_MS) endIdleSession();
+          else if (activityAt > lastActivityAt) {
+            lastActivityAt = activityAt;
+            scheduleIdleCheck();
+          }
+        }, 10_000);
         leads = (await apiRequest("/api/leads")).leads;
         appointments = (await apiRequest("/api/appointments")).appointments;
         owners = (await apiRequest("/api/owners")).owners;

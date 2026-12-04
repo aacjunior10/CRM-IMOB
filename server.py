@@ -25,6 +25,7 @@ DATABASE = Path(os.environ.get("CRM_DATABASE", ROOT / "casa_norte.sqlite3"))
 HOST = os.environ.get("CRM_HOST", "0.0.0.0")
 PORT = int(os.environ.get("CRM_PORT", "8000"))
 SESSION_SECONDS = 8 * 60 * 60
+SESSION_IDLE_SECONDS = 30 * 60
 ONLINE_WINDOW_SECONDS = 120
 COOKIE_NAME = "casa_norte_session_v2"
 HTTPS_ONLY = os.environ.get("CRM_HTTPS", "0") == "1" or os.environ.get("VERCEL") == "1"
@@ -431,11 +432,15 @@ class CRMHandler(BaseHTTPRequestHandler):
         with connect_db() as db:
             row = db.execute("""
                 SELECT users.id, users.name, users.username, users.email, users.role, users.active,
-                       users.auth_version, sessions.token_hash
+                       users.auth_version, sessions.token_hash, sessions.expires_at, sessions.last_seen
                 FROM sessions JOIN users ON users.id = sessions.user_id
                 WHERE sessions.token_hash = ? AND sessions.expires_at > ?
             """, (token_digest(token), now)).fetchone()
             if not row or not row["active"]:
+                return None
+            last_seen = row["last_seen"] or row["expires_at"] - SESSION_SECONDS
+            if now - last_seen >= SESSION_IDLE_SECONDS:
+                db.execute("DELETE FROM sessions WHERE token_hash = ?", (token_digest(token),))
                 return None
             session_version = db.execute("SELECT auth_version FROM sessions WHERE token_hash = ?", (token_digest(token),)).fetchone()
             if not session_version or session_version["auth_version"] != row["auth_version"]:
